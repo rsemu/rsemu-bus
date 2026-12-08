@@ -52,11 +52,11 @@
 //! arrangement `bus::i2c` and `bus::spi` use for an open transaction, and for
 //! the same reason.
 
+use ::core::fmt;
 use alloc::collections::VecDeque;
 use alloc::format;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::fmt;
 
 use crate::core::error::{Error, Result};
 use crate::core::state::{Sink, Source};

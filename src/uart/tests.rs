@@ -104,7 +104,7 @@ fn a_full_direction_pushes_back() {
 
 #[test]
 fn an_end_is_told_when_bytes_arrive_for_it_and_only_then() {
-    use core::sync::atomic::{AtomicUsize, Ordering};
+    use ::core::sync::atomic::{AtomicUsize, Ordering};
     let link = Arc::new(UartLink::new());
     let (a, b) = (link.end(Side::A), link.end(Side::B));
     let told = Arc::new(AtomicUsize::new(0));

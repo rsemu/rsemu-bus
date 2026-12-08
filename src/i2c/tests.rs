@@ -81,7 +81,7 @@ impl Recorder {
     }
 
     fn take_log(&self) -> Vec<Call> {
-        core::mem::take(&mut *self.log.lock())
+        ::core::mem::take(&mut *self.log.lock())
     }
 }
 

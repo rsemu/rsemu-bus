@@ -1,0 +1,193 @@
+[package]
+name          = "rsemu-bus"
+version       = "0.1.0"
+edition       = "2024"
+# The floor rsemu holds to (its Cargo.toml says why); CI builds on it.
+rust-version  = "1.91"
+authors       = ["Karpeles Lab Inc."]
+license       = "MIT"
+description   = "Bus models (I2C, SPI, UART, PCI, USB, DSI, i8080, SWI, APB bridge) for the rsemu emulator"
+repository    = "https://github.com/rsemu/rsemu-bus"
+homepage      = "https://github.com/rsemu/rsemu"
+readme        = "README.md"
+keywords      = ["emulator", "emulation", "no_std"]
+categories    = ["emulators", "no-std"]
+# What ships is what a dependent compiles: `src/` and the files it
+# `include_str!`s. Tests, docs, scripts and CI stay in the repository, and so
+# do the in-tree unit-test files, which only `cfg(test)` declares.
+exclude = [
+    "/.github",
+    "/docs",
+    "/scripts",
+    "/tests",
+    "/fuzz",
+    "/benches",
+    "/CLAUDE.md",
+    "/release-plz.toml",
+    "/CHANGELOG.md",
+    "/src/**/tests.rs",
+    "/src/**/tests/",
+    "/src/**/tests_*.rs",
+    "/src/**/*tests.rs",
+    "/src/**/conformance.rs",
+    "/machines/tests",
+]
+
+[dependencies]
+rsemu-core = { version = "0.1", default-features = false }
+
+[features]
+# `std` is a default feature, as in rsemu: `--no-default-features` is the
+# `no_std` build. A dependent names exactly the components it wants; every
+# component feature has the same name as in rsemu, and a name that belongs to
+# another rsemu crate is forwarded to it (docs/split/design.md §3).
+default = ["std"]
+
+# MIPI DSI at the transaction level (src/bus/dsi): the seam between a DSI host
+# controller and the panel controller on its link. A peripheral implements
+# `DsiPeripheral` -- a packet in (virtual channel, data type, payload), a read
+# response out, a video-mode feed of a display controller's pixels -- and
+# publishes it for the host to name; a display controller publishes its output
+# as a `PixelSource`. The DSI data types and the DCS command numbers, the
+# 16/18/24-bit pixel packings and their quantisation. No D-PHY: lanes, escape
+# mode and bus turnaround are invisible to a guest. Written from ST RM0386's
+# DSI Host chapter and the OTM8009A/NT35510 datasheets' restatement of MIPI
+# DSI/DCS; no emulator or driver source was consulted (ROADMAP.md S1).
+# `no_std + alloc`, no dependencies.
+bus-dsi = []
+
+# The I2C bus (src/bus/i2c): the fabric, in both modelling styles that
+# docs/buses/low-speed.md asks to be deliberate rather than accidental.
+# `transactional` hands a bus event to the slave in one call; `wired` makes SCL
+# and SDA two real wired-AND nets driven one edge per half bit period on the
+# scheduler, which is what guest firmware that bit-bangs the same pins through
+# GPIO needs. 7-bit and 10-bit addressing, START/repeated START/STOP, the
+# per-byte acknowledge in both directions, clock stretching, multi-master
+# arbitration and the general call. A peripheral implements the byte-level
+# `I2cSlave` once and gets the bit-level front end free. Written from NXP
+# UM10204 Rev. 7.0, cited by section. `no_std + alloc`, no dependencies.
+bus-i2c = []
+
+# The Intel 8080-series MCU parallel interface (src/bus/i8080): how a TFT
+# controller with its own frame memory hangs off a microcontroller's external
+# memory bus, with D/CX on one address line so command and data are two
+# addresses. A peripheral implements `I8080Slave` (one call per WRX/RDX strobe,
+# with D/CX and the data lines) and exposes a `Port`, which is a `MemOps` a board
+# maps into the address space that stands for the external bus -- behind an
+# `st.fmc` chip select today, and behind any other controller that forwards a
+# cycle with its offset and width. The board says which offset bit is D/CX;
+# 8- and 16-bit buses, accesses wider than the bus split lowest address first,
+# debug reads that consume nothing. The same slave also sits behind `Pins`, the
+# GPIO front end: CSX, D/CX, WRX, RDX and D[7:0] (or D[15:0]) as wires, latched
+# on WRX's rising edge and driven back while RDX is low, for a part with no
+# external memory controller whose firmware bit-bangs the bus (an STM32F205 in
+# LQFP64). Written from the Sitronix ST7789V datasheet's MCU interface section,
+# the Solomon SSD1322 datasheet's 8080 timing and ST RM0090's FMC chapter; no
+# emulator source was consulted (ROADMAP.md S1). `no_std + alloc`, no
+# dependencies.
+bus-i8080 = []
+
+# The PCI bus (src/bus/pci): configuration space and the fabric that routes to
+# it. Bus/device/function addressing, the 256-byte Type 00h header with a
+# per-byte write mask so a function states which of its registers the guest may
+# move, **master aborts** (an address nothing answers reads as ones, which is
+# how firmware finds an empty slot), and Configuration Mechanism #1 — the
+# 0xcf8/0xcfc pair, with `CONFADD` Dword-only and `CONFDATA` addressable a byte
+# at a time, both of which firmware depends on. Also **base address registers**:
+# the six of them plus the expansion ROM register, the write-all-ones sizing
+# read-back, 32- and 64-bit memory windows, the prefetchable bit, and the
+# retopology-from-inside-a-configuration-write that moving one is — which is
+# the case `core::space`'s docs open with, and is answered by the same
+# order-exempt try-lock the host bridge's PAM registers use. Interrupt routing,
+# type 1 cycles, PCI Express's extended space and I/O BARs that actually decode
+# are deliberately absent and the module says so. Written from the PCI Local Bus
+# Specification Rev 2.1 (§3.7.4.1, §6.1, §6.2, §6.2.5.1, §6.2.5.2) and the Intel
+# 82441FX datasheet (§3.1.1, §3.1.2, Table 1); no emulator source was consulted
+# (ROADMAP.md §1). `no_std + alloc`, no dependencies.
+bus-pci = []
+
+# The SPI bus (src/bus/spi): the fabric, the peripheral seam, and a generic
+# memory-mapped controller. Models the link **both ways** and makes the choice a
+# machine-description property rather than an accident (docs/buses/low-speed.md):
+# `transactional` hands a whole word to the slave in one call, `wired` drives
+# SCK/MOSI/CS as real wires one edge per half bit period on the scheduler, which
+# is what guest firmware that bit-bangs the same pins through GPIO needs. Covers
+# the four CPOL/CPHA modes, 1-32 bit words, MSB/LSB first, eight chip selects and
+# genuine full duplex. A peripheral implements the word-level `SpiSlave` once and
+# gets the bit-level front end free. `no_std + alloc`, no dependencies.
+bus-spi = []
+
+# SWI, Microchip CryptoAuthentication's **single-wire interface**
+# (src/bus/swi): one self-clocked line, no clock and no address, with a UART at
+# the host end whose TX and RX are tied together through a resistor. The unit
+# of this fabric is a UART frame, because one frame carries one logical *bit* --
+# 0x7F a one, 0x7D a zero, at 230.4 kBaud with seven data bits, no parity and
+# one stop bit -- and eight of them make a flag (0x77 command, 0x88 transmit,
+# 0xBB idle, 0xCC sleep) or a byte of a group. The wake is arithmetic rather
+# than a call: the link reports how long each frame held the line low, which is
+# why a host wakes a part by sending 0x00 at half the baud rate, and the part
+# decides what its own tWLO is. A peripheral implements `SwiSlave` beside its
+# `I2cSlave` face and shares one packet layer between them. Written from the
+# openly published Microchip ATECC608B-TFLXTLS (DS40002249B) chapter 8 and
+# ATSHA204A (DS40002025A) chapter 5, cited by section; CryptoAuthLib is not
+# permissively licensed and was not opened. `no_std + alloc`, no dependencies.
+bus-swi = []
+
+# A serial line between two devices of one machine (src/bus/uart): two ends of
+# a `UartLink`, each a `CharDevice`, meeting by name as a rendezvous so a UART
+# can talk to a sub-processor model on the same board instead of to a host
+# port -- which would record it as outside input and, unwatched, discard it.
+# `no_std + alloc`, no dependencies.
+bus-uart = []
+
+# The USB bus (src/bus/usb): the fabric, the device seam, descriptors and the
+# default control pipe. **Controller-agnostic**, which is the whole point
+# (docs/buses/usb.md): a device model is written against transactions — SETUP,
+# IN, OUT — and every one of the four transfer types is a sequence of those, so
+# the same model answers an EHCI today and a UHCI or an xHCI later with no
+# change. Covers addressing and enumeration (USB 2.0 §9.4's eleven standard
+# requests, including SET_ADDRESS's deferred effect), descriptors (§9.6),
+# endpoints, halt conditions, the three speeds and a port model with connect and
+# enable. Works in **both directions**: a `UsbDevice` may be something the
+# emulator provides (a mouse) or a guest presenting itself as a peripheral
+# through a dual-role controller, and the seam is the same one. Carries a
+# host-side transfer composer (`bus::usb::host`) for anything driving the bus
+# that is not a controller with a schedule — a test harness, a loopback, a
+# future usbfs bridge. Hubs and split transactions are deliberately absent and
+# the module says so. `no_std + alloc`, no dependencies.
+bus-usb = []
+
+# An AHB-to-APB bridge (src/dev/apb_bridge.rs, `amba.apb-bridge`): what a
+# processor's access to an APB peripheral costs. A `map` statement puts a
+# peripheral behind it (`{ bridge = "apb1" }`), and each access is charged to
+# its master: a read for its whole SETUP/ACCESS transfer in the bridge's
+# clock, a write posted (or, with `posted-writes = false` for a core with no
+# write buffer such as the Cortex-M0+, its whole transfer too). Lazily advanced on the APB clock, so the cost follows
+# the prescaler. `no_std + alloc`, no dependencies.
+dev-apb-bridge = []
+
+# Pulls in `std`. Without it the crate is `no_std + alloc`, which CI builds on
+# every commit — the emulation core must never depend on `std` (ROADMAP.md §0).
+std = ["rsemu-core/std"]
+
+[lints.rust]
+# Scoped `#[allow(unsafe_code)]` only in the subsystems rsemu's CLAUDE.md lists.
+unsafe_code       = "deny"
+missing_docs      = "warn"
+unreachable_pub   = "warn"
+
+[lints.clippy]
+# Guest arithmetic wraps by definition, so the intent is spelled out at every
+# site rather than inherited from the build profile.
+arithmetic_side_effects = "allow"
+
+# See rsemu's Cargo.toml: full DWARF makes the test binaries enormous.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]

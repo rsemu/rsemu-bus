@@ -265,7 +265,7 @@ impl ControlTransfer {
     /// Take the bytes the device returned, leaving the transfer empty.
     #[must_use]
     pub fn take_data(&mut self) -> Vec<u8> {
-        core::mem::take(&mut self.data)
+        ::core::mem::take(&mut self.data)
     }
 
     /// Whether the transfer is over, successfully or not.
@@ -305,14 +305,14 @@ impl ControlTransfer {
     /// next to the machine's snapshot, since the transfer is not the machine's.
     ///
     /// ```
-    /// # use rsemu::bus::usb::{ControlTransfer, host};
-    /// # use rsemu::core::state::SliceSource;
+    /// # use rsemu_bus::usb::{ControlTransfer, host};
+    /// # use rsemu_core::state::SliceSource;
     /// let xfer = ControlTransfer::device_to_host(host::get_descriptor(1, 0, 18));
     /// let mut bytes = Vec::new();
     /// xfer.save(&mut bytes)?;
     /// let back = ControlTransfer::load(&mut SliceSource::new(&bytes))?;
     /// assert_eq!(back, xfer);
-    /// # Ok::<(), rsemu::Error>(())
+    /// # Ok::<(), rsemu_core::Error>(())
     /// ```
     ///
     /// # Errors

@@ -113,9 +113,9 @@ pub mod wires;
 #[cfg(test)]
 mod tests;
 
+use ::core::fmt;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::fmt;
 
 use crate::core::state::{Sink, Source};
 use crate::core::sync::{LockRank, Mutex};
@@ -659,7 +659,7 @@ impl Transaction {
     /// # Errors
     ///
     /// Whatever the sink reports.
-    pub fn save<S: Sink + ?Sized>(open: Option<Transaction>, w: &mut S) -> crate::Result<()> {
+    pub fn save<S: Sink + ?Sized>(open: Option<Transaction>, w: &mut S) -> crate::core::Result<()> {
         let t = open.unwrap_or(Transaction {
             dir: Direction::Write,
             addressed: 0,
@@ -675,7 +675,7 @@ impl Transaction {
     /// # Errors
     ///
     /// Whatever the source reports.
-    pub fn load<'a, S: Source<'a> + ?Sized>(r: &mut S) -> crate::Result<Option<Transaction>> {
+    pub fn load<'a, S: Source<'a> + ?Sized>(r: &mut S) -> crate::core::Result<Option<Transaction>> {
         let open = r.read_bool()?;
         let dir = if r.read_bool()? {
             Direction::Read
@@ -746,11 +746,11 @@ impl I2cBus {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::Config`] if the bus already holds [`MAX_SLAVES`].
-    pub fn attach(&self, slave: Arc<dyn I2cSlave>) -> crate::Result<()> {
+    /// [`crate::core::Error::Config`] if the bus already holds [`MAX_SLAVES`].
+    pub fn attach(&self, slave: Arc<dyn I2cSlave>) -> crate::core::Result<()> {
         let mut inner = self.inner.lock();
         if inner.slaves.len() >= MAX_SLAVES {
-            return Err(crate::Error::Config {
+            return Err(crate::core::Error::Config {
                 at: alloc::string::String::from("i2c bus"),
                 message: alloc::format!("an I2C bus in rsemu routes at most {MAX_SLAVES} devices"),
             });
@@ -1054,8 +1054,8 @@ impl Default for I2cBus {
 ///
 /// ```
 /// # #[cfg(feature = "bus-i2c")] {
-/// use rsemu::bus::i2c::buses;
-/// use rsemu::core::HostObjects;
+/// use rsemu_bus::i2c::buses;
+/// use rsemu_core::HostObjects;
 ///
 /// use std::sync::Arc;
 ///
@@ -1089,7 +1089,7 @@ pub mod buses {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::Config`] if another kind of host object is already open
+    /// [`crate::core::Error::Config`] if another kind of host object is already open
     /// under that name.
     pub fn open(hosts: &HostObjects, name: &str) -> Result<Arc<I2cBus>> {
         hosts.open(KIND, name, I2cBus::new)

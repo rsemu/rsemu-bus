@@ -143,9 +143,9 @@ pub mod controller;
 #[cfg(test)]
 mod tests;
 
+use ::core::fmt;
 use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
-use core::fmt;
 
 use crate::core::space::RamStore;
 use crate::core::sync::{AtomicBool, AtomicU32, LockRank, Mutex, Ordering};
@@ -810,19 +810,19 @@ impl SpiBus {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::Config`] if `cs` is out of range or already taken. Two
+    /// [`crate::core::Error::Config`] if `cs` is out of range or already taken. Two
     /// slaves on one chip select is not a wiring style, it is a short.
-    pub fn attach(&self, cs: ChipSelect, slave: Arc<dyn SpiSlave>) -> crate::Result<()> {
+    pub fn attach(&self, cs: ChipSelect, slave: Arc<dyn SpiSlave>) -> crate::core::Result<()> {
         let index = usize::from(cs.0);
         if index >= MAX_CHIP_SELECTS {
-            return Err(crate::Error::Config {
+            return Err(crate::core::Error::Config {
                 at: alloc::format!("{cs}"),
                 message: alloc::format!("an SPI bus routes {MAX_CHIP_SELECTS} chip selects"),
             });
         }
         let mut slaves = self.slaves.lock();
         if slaves[index].is_some() {
-            return Err(crate::Error::Config {
+            return Err(crate::core::Error::Config {
                 at: alloc::format!("{cs}"),
                 message: alloc::string::String::from(
                     "two devices on one SPI chip select; give one of them another `cs`",
@@ -1009,8 +1009,8 @@ impl Default for SpiBus {
 ///
 /// ```
 /// # #[cfg(feature = "bus-spi")] {
-/// use rsemu::bus::spi::buses;
-/// use rsemu::core::HostObjects;
+/// use rsemu_bus::spi::buses;
+/// use rsemu_core::HostObjects;
 ///
 /// use std::sync::Arc;
 ///
@@ -1046,7 +1046,7 @@ pub mod buses {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::Config`] if another kind of host object is already open
+    /// [`crate::core::Error::Config`] if another kind of host object is already open
     /// under that name, which is a collision between two host modules rather
     /// than anything a machine file can cause.
     pub fn open(hosts: &HostObjects, name: &str) -> Result<Arc<SpiBus>> {
@@ -1653,7 +1653,7 @@ impl WireSink for PinSink {
         }
     }
 
-    fn as_any(&self) -> Option<&dyn core::any::Any> {
+    fn as_any(&self) -> Option<&dyn ::core::any::Any> {
         Some(self)
     }
 }

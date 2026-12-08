@@ -30,7 +30,7 @@ impl Probe {
     }
 
     fn take(&self) -> Vec<Strobe> {
-        core::mem::take(&mut *self.seen.lock())
+        ::core::mem::take(&mut *self.seen.lock())
     }
 }
 

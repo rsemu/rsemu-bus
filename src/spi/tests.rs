@@ -58,7 +58,7 @@ impl Echo {
     }
 
     fn take_log(&self) -> Vec<Word> {
-        core::mem::take(&mut *self.log.lock())
+        ::core::mem::take(&mut *self.log.lock())
     }
 
     fn next_reply(&self) -> u32 {

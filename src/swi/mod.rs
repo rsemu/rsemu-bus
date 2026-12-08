@@ -114,9 +114,9 @@
 #[cfg(test)]
 mod tests;
 
+use ::core::fmt;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::fmt;
 
 use crate::core::error::{Error, Result};
 use crate::core::sync::{LockRank, Mutex};
@@ -842,7 +842,7 @@ pub mod links {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::Config`] if another kind of host object is already open
+    /// [`crate::core::Error::Config`] if another kind of host object is already open
     /// under that name.
     pub fn open(hosts: &HostObjects, name: &str) -> Result<Arc<SwiLink>> {
         hosts.open(KIND, name, SwiLink::new)

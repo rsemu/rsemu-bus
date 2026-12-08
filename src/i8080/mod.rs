@@ -91,8 +91,8 @@
 //! The 9- and 18-bit buses: they exist on the same parts (IM pins) and slot in
 //! as two more [`BusWidth`] values once a target needs them.
 
+use ::core::fmt;
 use alloc::sync::Arc;
-use core::fmt;
 
 use crate::core::error::BusError;
 use crate::core::space::{AccessConstraints, MemAttrs, MemOps, MemResult};

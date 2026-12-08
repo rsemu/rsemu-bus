@@ -83,9 +83,9 @@
 //! was the objection that kept this unbuilt, and sharing the face is the answer
 //! to it.
 
+use ::core::fmt;
 use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
-use core::fmt;
 
 use super::{Ack, Address, Direction, I2cSlave, WIRES_RANK};
 use crate::core::error::Result;
@@ -678,7 +678,7 @@ impl SlaveWiresState {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::State`] if the chunk ends early or holds a non-canonical
+    /// [`crate::core::Error::State`] if the chunk ends early or holds a non-canonical
     /// bool.
     pub fn read<'a, S: Source<'a> + ?Sized>(r: &mut S) -> Result<SlaveWiresState> {
         let phase = r.read_u8()?;
@@ -1386,7 +1386,7 @@ impl MasterWiresState {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::State`] if the chunk ends early or holds a non-canonical
+    /// [`crate::core::Error::State`] if the chunk ends early or holds a non-canonical
     /// bool.
     pub fn read<'a, S: Source<'a> + ?Sized>(r: &mut S) -> Result<MasterWiresState> {
         Ok(MasterWiresState {
@@ -1947,7 +1947,7 @@ impl ControllerWiresState {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::State`] if the chunk ends early or holds a non-canonical
+    /// [`crate::core::Error::State`] if the chunk ends early or holds a non-canonical
     /// bool.
     pub fn read<'a, S: Source<'a> + ?Sized>(r: &mut S) -> Result<ControllerWiresState> {
         let master = MasterWiresState::read(r)?;

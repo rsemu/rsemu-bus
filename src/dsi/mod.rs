@@ -36,9 +36,9 @@
 //!
 //! `no_std + alloc`, no dependencies.
 
+use ::core::fmt;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::fmt;
 
 /// A DSI packet's data type: the low six bits of its header's first byte.
 #[repr(transparent)]

@@ -238,11 +238,11 @@
 //! [`remap`]: crate::core::space::TopologyGuard::remap
 //! [`reprotect`]: crate::core::space::TopologyGuard::reprotect
 
+use ::core::fmt;
 use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::fmt;
 
 use super::config::{COMMAND_IO, COMMAND_MEMORY};
 use crate::core::error::{Error, Result};

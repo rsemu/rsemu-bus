@@ -177,9 +177,9 @@ pub mod host;
 #[cfg(test)]
 mod tests;
 
+use ::core::fmt;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::fmt;
 
 use crate::core::sync::{AtomicU32, LockRank, Mutex, Ordering};
 
@@ -1109,20 +1109,20 @@ impl UsbBus {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::Config`] if the port does not exist or already has
+    /// [`crate::core::Error::Config`] if the port does not exist or already has
     /// something in it. Two devices on one port is not a topology, it is a
     /// machine description bug.
-    pub fn attach(&self, port: u8, device: Arc<dyn UsbDevice>) -> crate::Result<()> {
+    pub fn attach(&self, port: u8, device: Arc<dyn UsbDevice>) -> crate::core::Result<()> {
         let index = usize::from(port);
         let mut ports = self.ports.lock();
         if index >= ports.len() {
-            return Err(crate::Error::Config {
+            return Err(crate::core::Error::Config {
                 at: alloc::format!("port {port}"),
                 message: alloc::format!("this USB bus has {} ports", ports.len()),
             });
         }
         if ports[index].device.is_some() {
-            return Err(crate::Error::Config {
+            return Err(crate::core::Error::Config {
                 at: alloc::format!("port {port}"),
                 message: alloc::string::String::from(
                     "two devices on one USB port; give one of them another `port`, \
@@ -1227,7 +1227,7 @@ impl UsbBus {
         let Some(slot) = ports.get_mut(index) else {
             return false;
         };
-        let changed = core::mem::replace(&mut slot.changed, false);
+        let changed = ::core::mem::replace(&mut slot.changed, false);
         drop(ports);
         if changed {
             self.changes.fetch_and(!(1u32 << port), Ordering::Relaxed);
@@ -1315,7 +1315,7 @@ impl UsbBus {
         let Some(slot) = ports.get_mut(index) else {
             return false;
         };
-        let wakeup = core::mem::replace(&mut slot.wakeup, false);
+        let wakeup = ::core::mem::replace(&mut slot.wakeup, false);
         drop(ports);
         self.wakeups.fetch_and(!(1u32 << port), Ordering::Relaxed);
         wakeup
@@ -1550,8 +1550,8 @@ impl UsbBus {
 ///
 /// ```
 /// # #[cfg(feature = "bus-usb")] {
-/// use rsemu::bus::usb::buses;
-/// use rsemu::core::HostObjects;
+/// use rsemu_bus::usb::buses;
+/// use rsemu_core::HostObjects;
 ///
 /// use std::sync::Arc;
 ///
@@ -1589,7 +1589,7 @@ pub mod buses {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::Config`] if another kind of host object is already open
+    /// [`crate::core::Error::Config`] if another kind of host object is already open
     /// under that name.
     pub fn open(hosts: &HostObjects, name: &str, ports: u8) -> Result<Arc<UsbBus>> {
         hosts.open(KIND, name, || UsbBus::new(ports))

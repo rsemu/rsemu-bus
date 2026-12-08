@@ -89,13 +89,13 @@ mod tests;
 
 pub use bar::{Bar, BarKind, BarSpaces, Bars};
 
+use ::core::fmt;
+use ::core::sync::atomic::{AtomicBool, Ordering};
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::format;
 use alloc::string::String;
 use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
-use core::fmt;
-use core::sync::atomic::{AtomicBool, Ordering};
 
 use crate::core::error::{BusError, Error, Result};
 use crate::core::space::{AccessConstraints, MemAttrs, MemOps, MemResult};
@@ -1248,8 +1248,8 @@ pub mod config {
 ///
 /// ```
 /// # #[cfg(feature = "bus-pci")] {
-/// use rsemu::bus::pci::buses;
-/// use rsemu::core::HostObjects;
+/// use rsemu_bus::pci::buses;
+/// use rsemu_core::HostObjects;
 ///
 /// use std::sync::Arc;
 ///
@@ -1279,7 +1279,7 @@ pub mod buses {
     ///
     /// # Errors
     ///
-    /// [`crate::Error::Config`] if another kind of host object is already open
+    /// [`crate::core::Error::Config`] if another kind of host object is already open
     /// under that name.
     pub fn open(hosts: &HostObjects, name: &str) -> Result<Arc<PciBus>> {
         hosts.open(KIND, name, PciBus::new)

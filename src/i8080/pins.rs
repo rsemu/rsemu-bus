@@ -70,9 +70,9 @@
 //! before any data line is driven, because both re-enter: the slave takes its
 //! own `DEVICE` lock, and driving a line delivers into the GPIO port.
 
+use ::core::fmt;
 use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
-use core::fmt;
 
 use super::{BusWidth, I8080Slave};
 use crate::core::device::SinkPin;

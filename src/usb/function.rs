@@ -38,9 +38,9 @@
 //! host controller sees the halt land on the qTD the specification says it
 //! lands on.
 
+use ::core::fmt;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::fmt;
 
 use super::descriptor::{ConfigurationDescriptor, DescriptorKind, Descriptors};
 use super::{
@@ -358,7 +358,7 @@ impl Endpoint0 {
                 state.buffer.extend_from_slice(&src[..n]);
                 if state.buffer.len() >= want || n < src.len() {
                     let setup = state.setup;
-                    let data = core::mem::take(&mut state.buffer);
+                    let data = ::core::mem::take(&mut state.buffer);
                     let accepted = match setup.kind() {
                         RequestKind::Standard => self.standard_out(&mut state, setup, &data),
                         RequestKind::Class | RequestKind::Vendor => {
