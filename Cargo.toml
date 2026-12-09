@@ -3,7 +3,7 @@ name          = "rsemu-bus"
 version       = "0.1.0"
 edition       = "2024"
 # The floor rsemu holds to (its Cargo.toml says why); CI builds on it.
-rust-version  = "1.91"
+rust-version  = "1.95"
 authors       = ["Karpeles Lab Inc."]
 license       = "MIT"
 description   = "Bus models (I2C, SPI, UART, PCI, USB, DSI, i8080, SWI, APB bridge) for the rsemu emulator"
