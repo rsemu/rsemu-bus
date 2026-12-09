@@ -1,5 +1,10 @@
 # rsemu-bus
 
+[![CI](https://github.com/rsemu/rsemu-bus/actions/workflows/ci.yml/badge.svg)](https://github.com/rsemu/rsemu-bus/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/rsemu-bus.svg)](https://crates.io/crates/rsemu-bus)
+[![docs.rs](https://img.shields.io/docsrs/rsemu-bus)](https://docs.rs/rsemu-bus)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Bus models (I2C, SPI, UART, PCI, USB, DSI, i8080, SWI, APB bridge) for the rsemu emulator.
 
 Part of [rsemu](https://github.com/rsemu/rsemu), a multiplatform emulator in
