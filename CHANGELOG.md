@@ -10,6 +10,24 @@ rsemu 0.0.29. For the history of this code before 0.1.0, see
 [rsemu's changelog](https://github.com/rsemu/rsemu/blob/master/CHANGELOG.md).
 
 ## [Unreleased]
+## [0.2.0](https://github.com/rsemu/rsemu-bus/compare/v0.1.1...v0.2.0) - 2026-12-11
+
+### Added
+
+- *(dev-npm1300)* a Nordic nPM1300 power-management IC on I2C
+- *(spi)* let a frame-level part say nothing but its master sees it
+
+### Fixed
+
+- *(dev-i2c-bridge)* catch the target up at every START, not only at a stretch
+- *(dev-atecc)* stamp a UART host's tokens with when they were on the wire
+
+### Other
+
+- start the 0.2 series with rsemu-core 0.2
+- ask for every rsemu crate at 0.2
+- *(sched)* say a part only its master reaches is inside a quiet device
+- *(dev-stm32-i2c-v2)* deliver an operation's edges whole on a wired link, and stay quiet between events
 ## [0.1.1](https://github.com/rsemu/rsemu-bus/compare/v0.1.0...v0.1.1) - 2026-12-09
 
 ### Other
