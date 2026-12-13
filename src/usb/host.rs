@@ -72,8 +72,8 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use super::{Completion, DeviceAddress, Direction, SetupPacket, Status, UsbBus};
-use crate::core::error::{Error, Result};
-use crate::core::state::{Sink, Source};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::state::{Sink, Source};
 
 /// The version [`ControlTransfer::save`] writes as its first byte.
 ///

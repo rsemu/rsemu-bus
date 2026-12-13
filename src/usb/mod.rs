@@ -49,7 +49,7 @@
 //! # When the *guest* is the device
 //!
 //! A [`UsbDevice`] is not necessarily something the emulator provides. A
-//! dual-role controller in device mode ([`crate::dev::usb::dwc2::device`]) is a
+//! dual-role controller in device mode ([`rsemu_dev_usb::dwc2::device`](https://docs.rs/rsemu-dev-usb/latest/rsemu_dev_usb/dwc2/device/)) is a
 //! `UsbDevice` whose answers come out of a register file the guest programmed:
 //! the guest's firmware owns the descriptors, owns `SET_ADDRESS`, and is wrong
 //! in its own way when it is wrong. The seam did not have to change for that —
@@ -74,7 +74,7 @@
 //!   those three stages, once, driven one transaction per call so the caller
 //!   keeps the clock.
 //! * [`Function::halt_cleared`] — the *third* addition, and it came from the
-//!   other end of the tree: [`crate::dev::usb::msd`] halts a bulk pipe itself,
+//!   other end of the tree: [`rsemu_dev_usb::msd`](https://docs.rs/rsemu-dev-usb/latest/rsemu_dev_usb/msd/) halts a bulk pipe itself,
 //!   as a protocol signal, and USB Mass Storage's Bulk-Only Transport §3.1 says
 //!   that stall survives the class reset and is cleared only by the host's
 //!   `CLEAR_FEATURE`. A [`Function`] had no way to hear about that request,
@@ -103,12 +103,12 @@
 //!
 //! # A device model is written once
 //!
-//! The same argument [`crate::bus::spi`] makes for `Shifter`: the standard
+//! The same argument [`crate::spi`] makes for `Shifter`: the standard
 //! device requests of USB 2.0 §9.4 are identical for every device that has ever
 //! existed, so writing them per device would be writing them wrong per device.
 //! [`Endpoint0`] implements them from a [`Descriptors`] table, [`Peripheral`]
 //! wraps that around a [`Function`] — the class-specific half — and the result
-//! is a [`UsbDevice`]. [`crate::dev::usb::hid`] is a `Function` and nothing
+//! is a [`UsbDevice`]. [`rsemu_dev_usb::hid`](https://docs.rs/rsemu-dev-usb/latest/rsemu_dev_usb/hid/) is a `Function` and nothing
 //! more: a report descriptor, one class request, and an interrupt endpoint.
 //!
 //! # Speeds, and the thing that bites
@@ -120,12 +120,12 @@
 //! (EHCI 1.0 §4.2). rsemu's EHCI models the honest half of that — it hands the
 //! port to a companion by setting `PORTSC.Port Owner`, which is what the
 //! silicon does — so a full-speed device attached to a bare EHCI *disappears*
-//! rather than silently enumerating. See [`crate::dev::usb::ehci`].
+//! rather than silently enumerating. See [`rsemu_dev_usb::ehci`](https://docs.rs/rsemu-dev-usb/latest/rsemu_dev_usb/ehci/).
 //!
 //! # What is not here
 //!
 //! * **The transaction translator**, which is now the whole of what a hub is
-//!   missing. Hubs themselves are built — [`crate::dev::usb::hub`], and the
+//!   missing. Hubs themselves are built — [`rsemu_dev_usb::hub`](https://docs.rs/rsemu-dev-usb/latest/rsemu_dev_usb/hub/), and the
 //!   **routing** they needed is here: [`UsbBus::find`] walks tiers rather than
 //!   a flat list, descending through [`UsbDevice::downstream`], bounded by
 //!   [`MAX_TIERS`] and [`MAX_DEVICES`] because a machine description can build
@@ -141,12 +141,12 @@
 //!   rather than a device model's"* — true of the walk, and **not** true of the
 //!   port state: a hub's ports are the hub's, the host reaches them through
 //!   nine class requests it addresses to the hub like any other device, and
-//!   [`crate::dev::usb::hub`] is where they live. What the fabric owed was
+//!   [`rsemu_dev_usb::hub`](https://docs.rs/rsemu-dev-usb/latest/rsemu_dev_usb/hub/) is where they live. What the fabric owed was
 //!   sixty lines and one defaulted trait method.
 //!
 //!   So a full-speed device behind a high-speed hub is still unreachable, and
 //!   the hub says so at the port rather than pretending: see
-//!   [`crate::dev::usb::hub`] for why that is the same refusal an EHCI already
+//!   [`rsemu_dev_usb::hub`](https://docs.rs/rsemu-dev-usb/latest/rsemu_dev_usb/hub/) for why that is the same refusal an EHCI already
 //!   makes with `PORTSC.Port Owner`.
 //! * **Host passthrough.** Sharing a real device from the host is a
 //!   [`UsbDevice`] implementor living under `host/` and nothing more, which is
@@ -165,7 +165,7 @@
 //! The **USB 2.0 specification** (usb.org, free download, no membership) —
 //! §8.3 packet fields, §8.4 transaction formats, §8.5 transfer types, §9
 //! device framework — and the **HID 1.11** and **HID Usage Tables**
-//! specifications for the device under [`crate::dev::usb::hid`]. No emulator
+//! specifications for the device under [`rsemu_dev_usb::hid`](https://docs.rs/rsemu-dev-usb/latest/rsemu_dev_usb/hid/). No emulator
 //! source was consulted (`ROADMAP.md` §1); `docs/buses/usb.md` notes that USB
 //! is the bus with the least excuse for doing otherwise, since the
 //! specifications are genuinely free.
@@ -181,7 +181,7 @@ use ::core::fmt;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use crate::core::sync::{AtomicU32, LockRank, Mutex, Ordering};
+use rsemu_core::sync::{AtomicU32, LockRank, Mutex, Ordering};
 
 pub use descriptor::{
     ConfigurationDescriptor, DescriptorKind, Descriptors, DeviceDescriptor, EndpointDescriptor,
@@ -197,7 +197,7 @@ pub use host::{ControlTransfer, Progress};
 /// The rank a host controller's register file takes.
 ///
 /// **Not [`LockRank::BUS`]**, for the reason `docs/buses/low-speed.md` records
-/// and [`crate::bus::spi::FABRIC_RANK`] spells out: a CPU core holds its
+/// and [`crate::spi::FABRIC_RANK`] spells out: a CPU core holds its
 /// execution state across a guest access — the RISC-V hart's session mutex
 /// *is* `LockRank::BUS` — so `BUS` is already held by the time an MMIO write
 /// reaches a controller. A fabric that also took `BUS` would be a lock-order
@@ -215,7 +215,7 @@ pub use host::{ControlTransfer, Progress};
 /// ```
 ///
 /// A controller **must not hold this across the DMA walk or a call into the
-/// fabric** — that is the re-entrancy contract in [`crate::core::device`], not
+/// fabric** — that is the re-entrancy contract in [`rsemu_core::device`], not
 /// a rank question — and the ladder is what catches it if it does.
 pub const HCD_RANK: LockRank = LockRank::new(0x4a00);
 
@@ -957,7 +957,7 @@ pub trait UsbDevice: Send + Sync + fmt::Debug {
 
     /// What an `IN` would return, without taking it.
     ///
-    /// The [`crate::core::space::MemAttrs::debug`] rule, applied to a bus: a
+    /// The [`rsemu_core::space::MemAttrs::debug`] rule, applied to a bus: a
     /// debugger that wanted to show what is queued on an endpoint must not pop
     /// it. Defaults to [`Completion::nak`], which is the honest answer for a
     /// device that cannot show its FIFO without consuming it.
@@ -989,7 +989,7 @@ pub trait UsbDevice: Send + Sync + fmt::Debug {
     ///
     /// A hub that returns the bus it is *plugged into* would close a cycle;
     /// [`UsbBus::find`] is bounded so that this is a bad topology rather than a
-    /// hang, and [`crate::dev::usb::hub`] refuses the one-hub form of it at
+    /// hang, and [`rsemu_dev_usb::hub`](https://docs.rs/rsemu-dev-usb/latest/rsemu_dev_usb/hub/) refuses the one-hub form of it at
     /// construction.
     fn downstream(&self) -> Option<Arc<UsbBus>> {
         None
@@ -1109,20 +1109,20 @@ impl UsbBus {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::Config`] if the port does not exist or already has
+    /// [`rsemu_core::Error::Config`] if the port does not exist or already has
     /// something in it. Two devices on one port is not a topology, it is a
     /// machine description bug.
-    pub fn attach(&self, port: u8, device: Arc<dyn UsbDevice>) -> crate::core::Result<()> {
+    pub fn attach(&self, port: u8, device: Arc<dyn UsbDevice>) -> rsemu_core::Result<()> {
         let index = usize::from(port);
         let mut ports = self.ports.lock();
         if index >= ports.len() {
-            return Err(crate::core::Error::Config {
+            return Err(rsemu_core::Error::Config {
                 at: alloc::format!("port {port}"),
                 message: alloc::format!("this USB bus has {} ports", ports.len()),
             });
         }
         if ports[index].device.is_some() {
-            return Err(crate::core::Error::Config {
+            return Err(rsemu_core::Error::Config {
                 at: alloc::format!("port {port}"),
                 message: alloc::string::String::from(
                     "two devices on one USB port; give one of them another `port`, \
@@ -1269,7 +1269,7 @@ impl UsbBus {
     /// §40.5.5). Answers any pending [`signal_remote_wakeup`] for the port.
     ///
     /// Root port only: a hub propagating resume to its downstream ports is the
-    /// hub's port state machine, and [`crate::dev::usb::hub`] does not model
+    /// hub's port state machine, and [`rsemu_dev_usb::hub`](https://docs.rs/rsemu-dev-usb/latest/rsemu_dev_usb/hub/) does not model
     /// suspend yet.
     ///
     /// [`signal_remote_wakeup`]: UsbBus::signal_remote_wakeup
@@ -1537,14 +1537,14 @@ impl UsbBus {
 
 /// The named rendezvous: how a controller and its devices find each other.
 ///
-/// Modelled on [`crate::bus::spi::buses`] and, before it,
-/// [`crate::host::chardev::ports`], and a seam for the same reason — a machine
+/// Modelled on [`crate::spi::buses`] and, before it,
+/// [`rsemu_core::host::chardev::ports`], and a seam for the same reason — a machine
 /// description can hand two independently constructed devices only a *name*,
 /// and `core::bus` (`ROADMAP.md` §4) does not exist yet. When it does, this
 /// becomes its registry and every device-facing signature here stays as it is.
 ///
 /// The table belongs to the build, not the process
-/// ([`core::hosts`](crate::core::hosts)): two machines that both call their bus
+/// ([`core::hosts`](rsemu_core::hosts)): two machines that both call their bus
 /// `usb0` have two buses, so a device plugged into one is not enumerated by the
 /// other's controller.
 ///
@@ -1573,9 +1573,9 @@ pub mod buses {
     use alloc::sync::Arc;
     use alloc::vec::Vec;
 
-    use crate::core::error::Result;
-    use crate::core::hosts::{HostKind, HostObjects};
-    use crate::core::props::Props;
+    use rsemu_core::error::Result;
+    use rsemu_core::hosts::{HostKind, HostObjects};
+    use rsemu_core::props::Props;
 
     /// The kind a USB bus is filed under in a build's [`HostObjects`].
     pub const KIND: HostKind = HostKind::rendezvous("usb-bus");
@@ -1589,7 +1589,7 @@ pub mod buses {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::Config`] if another kind of host object is already open
+    /// [`rsemu_core::Error::Config`] if another kind of host object is already open
     /// under that name.
     pub fn open(hosts: &HostObjects, name: &str, ports: u8) -> Result<Arc<UsbBus>> {
         hosts.open(KIND, name, || UsbBus::new(ports))
@@ -1599,7 +1599,7 @@ pub mod buses {
     /// these properties are being read for.
     ///
     /// Called from `new(props)` — acquiring a host object is allocation, and
-    /// [`core::hosts`](crate::core::hosts) argues why. A `Props` belonging to no
+    /// [`core::hosts`](rsemu_core::hosts) argues why. A `Props` belonging to no
     /// build gets a private bus, which is what a unit test that built one device
     /// on its own should get.
     ///

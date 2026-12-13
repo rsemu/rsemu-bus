@@ -1,6 +1,6 @@
 use super::*;
-use crate::core::props::Value;
-use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
+use rsemu_core::props::Value;
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
 
 #[test]
 fn cycles_defaults_to_setup_and_access_and_refuses_zero() {

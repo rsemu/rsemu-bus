@@ -4,7 +4,7 @@ use super::*;
 
 use alloc::vec::Vec;
 
-use crate::core::sync::{LockRank, Mutex};
+use rsemu_core::sync::{LockRank, Mutex};
 
 /// One strobe as the slave saw it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -163,8 +163,8 @@ fn a_debug_write_is_refused() {
 // The GPIO front end
 // ---------------------------------------------------------------------------
 
-use crate::core::state::ChunkReader;
-use crate::core::wire::{Level, Pull, Wire, WireBuilder, WireId, WireSource};
+use rsemu_core::state::ChunkReader;
+use rsemu_core::wire::{Level, Pull, Wire, WireBuilder, WireId, WireSource};
 
 /// The host: whatever drives the pins in these tests.
 const HOST: WireId = WireId(1);

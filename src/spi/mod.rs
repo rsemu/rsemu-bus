@@ -13,7 +13,7 @@
 //! # The decision this module exists to make explicit
 //!
 //! `docs/buses/low-speed.md` again: these are *timing protocols on wires*, so
-//! they model naturally onto [`crate::core::wire`] plus a clock domain — and
+//! they model naturally onto [`rsemu_core::wire`] plus a clock domain — and
 //! most emulators cheat and model them transactionally instead. That is faster
 //! and usually fine, but **some guest firmware bit-bangs the lines directly
 //! through GPIO and will notice**. So rsemu does both, the choice is a
@@ -37,7 +37,7 @@
 //! **The peripheral is written once.** A device model implements [`SpiSlave`],
 //! which is word-level, and gets the bit-level front end for free: [`Shifter`]
 //! turns SCK edges into [`SpiSlave::transfer`] calls, and [`SlavePins`] wraps a
-//! `Shifter` in [`crate::core::wire::WireSink`]s so the peripheral's `sck`,
+//! `Shifter` in [`rsemu_core::wire::WireSink`]s so the peripheral's `sck`,
 //! `mosi` and `cs` pins can be driven by *anything* — an SPI controller in
 //! [`Link::Wired`] mode, a GPIO controller, or a test. That is what makes the
 //! bit-banging guest work without a second device model to keep in step with
@@ -66,7 +66,7 @@
 //! rides with the word, as [`Lines`] on [`SpiSlave::transfer_wide`], because
 //! the master is what decides it and it changes three times inside one frame.
 //! A part that does not care implements [`SpiSlave::transfer`] and never sees
-//! it; a part that does — [`crate::dev::psram`], whose command set stops being
+//! it; a part that does — [`rsemu_dev_storage::psram`](https://docs.rs/rsemu-dev-storage/latest/rsemu_dev_storage/psram/), whose command set stops being
 //! decodable in the wrong width — reads it and answers accordingly.
 //!
 //! **The wired link is one bit per edge and stays that way.** There is one
@@ -129,7 +129,7 @@
 //! round an edge long and a round a frame long interleave them differently,
 //! and the guest can tell. A master therefore keeps one event per edge for
 //! any round the scheduler says is crowded
-//! ([`LazyHandle::crowded`](crate::core::sched::LazyHandle::crowded)), and
+//! ([`LazyHandle::crowded`](rsemu_core::sched::LazyHandle::crowded)), and
 //! goes back to one per frame when it is not. On a round with the crystal to
 //! itself the catch-up a part asks for lands where the guest stands, so a
 //! level it gives a part mid-frame lands between the same two edges either
@@ -139,7 +139,7 @@
 //!
 //! A controller and its slaves are separate objects in a machine description and
 //! there is no `core::bus` yet, so they meet through [`buses`], a named
-//! rendezvous table exactly like [`crate::host::chardev::ports`]. Both ends name
+//! rendezvous table exactly like [`rsemu_core::host::chardev::ports`]. Both ends name
 //! the same bus (`bus = "spi0"`), the slave also names its chip select
 //! (`cs = 0`), and whichever is constructed first creates the [`SpiBus`].
 //!
@@ -151,7 +151,7 @@
 //! concrete timing this module was checked against is the Sitronix **ST7272A**
 //! datasheet v0.5, §7.1 ("3-wire Serial Interface") and §9.3.3 ("System Bus
 //! Timing for 3-Wire SPI Interface"), which is the first device
-//! ([`crate::dev::sitronix`]) hung off it.
+//! ([`rsemu_dev_display::sitronix`](https://docs.rs/rsemu-dev-display/latest/rsemu_dev_display/sitronix/)) hung off it.
 
 pub mod controller;
 
@@ -162,9 +162,9 @@ use ::core::fmt;
 use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
 
-use crate::core::space::RamStore;
-use crate::core::sync::{AtomicBool, AtomicU32, LockRank, Mutex, Ordering};
-use crate::core::wire::{Level, Wire, WireId, WireSink, WireSource};
+use rsemu_core::space::RamStore;
+use rsemu_core::sync::{AtomicBool, AtomicU32, LockRank, Mutex, Ordering};
+use rsemu_core::wire::{Level, Wire, WireId, WireSink, WireSource};
 
 // ---------------------------------------------------------------------------
 // Framing
@@ -520,7 +520,7 @@ pub trait SpiSlave: Send + Sync + fmt::Debug {
     /// one data line: the width of a phase it does not vary is not information
     /// it can use. Override it *instead of* thinking about
     /// [`transfer`](SpiSlave::transfer) — implement `transfer` as this at
-    /// [`Lines::SINGLE`], the way [`crate::dev::psram`] does.
+    /// [`Lines::SINGLE`], the way [`rsemu_dev_storage::psram`](https://docs.rs/rsemu-dev-storage/latest/rsemu_dev_storage/psram/) does.
     ///
     /// Only [`Link::Transactional`] carries a width; [`SlavePins`] drives one
     /// `mosi` wire and so always says [`Lines::SINGLE`].
@@ -534,7 +534,7 @@ pub trait SpiSlave: Send + Sync + fmt::Debug {
     ///
     /// For a debugger and for [`SpiBus::peek`]. Defaults to all-ones, which is
     /// what an undriven pulled-up MISO reads as. **Must have no side effects**
-    /// — this is the [`crate::core::space::MemAttrs::debug`] rule applied to a
+    /// — this is the [`rsemu_core::space::MemAttrs::debug`] rule applied to a
     /// bus rather than to a register block.
     fn peek(&self) -> u32 {
         u32::MAX
@@ -580,7 +580,7 @@ pub trait SpiSlave: Send + Sync + fmt::Debug {
     ///
     /// An execute-in-place controller turns every instruction fetch into a
     /// read frame. Clocking that frame through [`transfer`](SpiSlave::transfer)
-    /// is exact and is what [`crate::dev::stm32::octospi`] does; it is also a
+    /// is exact and is what [`rsemu_dev_stm32::octospi`](https://docs.rs/rsemu-dev-stm32/latest/rsemu_dev_stm32/octospi/) does; it is also a
     /// dozen calls and locks per fetch. A controller on the fetch path of all
     /// firmware (the RP2350's QMI) takes this door instead: it checks for
     /// itself that the read command it was programmed with is one a serial
@@ -626,7 +626,7 @@ pub trait SpiSlave: Send + Sync + fmt::Debug {
     ///   a [`SpiBus`], no [`memory`](SpiSlave::memory) door a mapper reads,
     ///   no picture or file the host takes outside a snapshot;
     /// * and **whatever the host does read catches the master up first**: a
-    ///   [`Device::flush`](crate::core::device::Device::flush) that writes
+    ///   [`Device::flush`](rsemu_core::device::Device::flush) that writes
     ///   the part back calls [`SlavePins::catch_up`] before it reads.
     ///
     /// A machine snapshot, a machine reset and a machine flush catch every
@@ -855,19 +855,19 @@ impl SpiBus {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::Config`] if `cs` is out of range or already taken. Two
+    /// [`rsemu_core::Error::Config`] if `cs` is out of range or already taken. Two
     /// slaves on one chip select is not a wiring style, it is a short.
-    pub fn attach(&self, cs: ChipSelect, slave: Arc<dyn SpiSlave>) -> crate::core::Result<()> {
+    pub fn attach(&self, cs: ChipSelect, slave: Arc<dyn SpiSlave>) -> rsemu_core::Result<()> {
         let index = usize::from(cs.0);
         if index >= MAX_CHIP_SELECTS {
-            return Err(crate::core::Error::Config {
+            return Err(rsemu_core::Error::Config {
                 at: alloc::format!("{cs}"),
                 message: alloc::format!("an SPI bus routes {MAX_CHIP_SELECTS} chip selects"),
             });
         }
         let mut slaves = self.slaves.lock();
         if slaves[index].is_some() {
-            return Err(crate::core::Error::Config {
+            return Err(rsemu_core::Error::Config {
                 at: alloc::format!("{cs}"),
                 message: alloc::string::String::from(
                     "two devices on one SPI chip select; give one of them another `cs`",
@@ -953,7 +953,7 @@ impl SpiBus {
 
     /// Put the selection back where a snapshot found it, telling nobody.
     ///
-    /// For [`Device::load`](crate::core::device::Device::load) and nothing
+    /// For [`Device::load`](rsemu_core::device::Device::load) and nothing
     /// else. A chip select is a *line a master drives*, so — like every other
     /// driven level — it is not a chunk of its own: each master saves whether
     /// it holds the line and re-establishes it here while restoring itself.
@@ -1047,7 +1047,7 @@ impl Default for SpiBus {
 
 /// The named rendezvous: how a controller and its slaves find each other.
 ///
-/// Modelled on [`crate::host::chardev::ports`], and a seam for the same reason
+/// Modelled on [`rsemu_core::host::chardev::ports`], and a seam for the same reason
 /// — a machine description can hand two independently constructed devices only
 /// a *name*, and `core::bus` (`ROADMAP.md` §4) does not exist yet. When it
 /// does, this becomes its registry and nothing else here changes.
@@ -1076,9 +1076,9 @@ pub mod buses {
     use alloc::sync::Arc;
     use alloc::vec::Vec;
 
-    use crate::core::error::Result;
-    use crate::core::hosts::{HostKind, HostObjects};
-    use crate::core::props::Props;
+    use rsemu_core::error::Result;
+    use rsemu_core::hosts::{HostKind, HostObjects};
+    use rsemu_core::props::Props;
 
     /// The kind an SPI bus is filed under in a build's
     /// [`HostObjects`].
@@ -1091,7 +1091,7 @@ pub mod buses {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::Config`] if another kind of host object is already open
+    /// [`rsemu_core::Error::Config`] if another kind of host object is already open
     /// under that name, which is a collision between two host modules rather
     /// than anything a machine file can cause.
     pub fn open(hosts: &HostObjects, name: &str) -> Result<Arc<SpiBus>> {
@@ -1102,7 +1102,7 @@ pub mod buses {
     /// for, creating it on first mention.
     ///
     /// The **device** side, called from `new(props)` — acquiring a host object
-    /// is allocation, and [`core::hosts`](crate::core::hosts) argues why. A
+    /// is allocation, and [`core::hosts`](rsemu_core::hosts) argues why. A
     /// `Props` that belongs to no build gets a private one, so a device a unit
     /// test constructed directly still works and simply meets nobody.
     ///
@@ -1401,9 +1401,9 @@ impl Shifter {
 
 /// Which of a slave's input pins a wire is connected to.
 ///
-/// A device declares one [`crate::core::wire::WireSink`] per pin and tells this
+/// A device declares one [`rsemu_core::wire::WireSink`] per pin and tells this
 /// module which by `line`, which is what
-/// [`crate::core::device::SinkPin::line`] carries.
+/// [`rsemu_core::device::SinkPin::line`] carries.
 pub mod pin {
     /// The serial clock, `SCL` on the ST7272A.
     pub const SCK: u32 = 0;
@@ -1439,7 +1439,7 @@ pub mod pin {
 ///
 /// The chip-select path releases the shifter before calling the slave, because
 /// `select` is where a part commits a command and may reach further
-/// ([`crate::core::device`], the re-entrancy contract).
+/// ([`rsemu_core::device`], the re-entrancy contract).
 pub struct SlavePins {
     slave: Arc<dyn SpiSlave>,
     shifter: Mutex<Shifter>,
@@ -1543,7 +1543,7 @@ impl SlavePins {
     /// Re-drive MISO from whatever the shifter is presenting.
     ///
     /// Also the realize-sweep answer for the `miso` pin
-    /// ([`crate::core::device::Device::announce`]).
+    /// ([`rsemu_core::device::Device::announce`]).
     pub fn publish_miso(&self) {
         let level = self.shifter.lock().miso();
         self.miso_level.store(level.is_high(), Ordering::Relaxed);
@@ -1636,7 +1636,7 @@ impl SlavePins {
         self.publish_miso();
     }
 
-    /// A sink for one input pin, for [`crate::core::device::Device::sink`].
+    /// A sink for one input pin, for [`rsemu_core::device::Device::sink`].
     ///
     /// The returned pin is **also kept here**, because the net that receives it
     /// holds only a weak reference; see the field's own note.

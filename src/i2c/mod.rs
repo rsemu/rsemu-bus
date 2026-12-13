@@ -9,7 +9,7 @@
 //! This tree keeps the older words, for two reasons: every device datasheet and
 //! every SoC reference manual it has to agree with still uses them
 //! (ST's RM0090 calls the register bit `MSL`, "Master/slave"), and
-//! [`crate::bus::spi`] already spells its device seam `SpiSlave`. The
+//! [`crate::spi`] already spells its device seam `SpiSlave`. The
 //! specification's own terms appear in the docs where a section is quoted.
 //!
 //! # The shape of the bus, and why it is not SPI's
@@ -20,7 +20,7 @@
 //! a START condition, then an address byte every device compares against its
 //! own (§3.1.10). Three consequences run through this whole module:
 //!
-//! * **There is no [`ChipSelect`](crate::bus::spi::ChipSelect) equivalent.**
+//! * **There is no [`ChipSelect`](crate::spi::ChipSelect) equivalent.**
 //!   [`I2cBus`] holds a list of slaves and offers each address to all of them,
 //!   which is also what makes the general call (§3.1.13) expressible at all.
 //! * **Every byte is answered.** A ninth clock carries an [`Ack`] from the
@@ -29,7 +29,7 @@
 //! * **The lines are wired-AND.** Any device may pull one low; nobody drives
 //!   one high. That single fact is what gives clock stretching (§3.1.9) and
 //!   multi-master arbitration (§3.1.8), and it is why the wired model here uses
-//!   [`Resolve::And`](crate::core::wire::Resolve::And) rather than the
+//!   [`Resolve::And`](rsemu_core::wire::Resolve::And) rather than the
 //!   point-to-point wires SPI drives.
 //!
 //! # The decision this module exists to make explicit
@@ -97,7 +97,7 @@
 //!
 //! # Finding each other
 //!
-//! As in [`crate::bus::spi`]: a controller and its slaves are separate objects
+//! As in [`crate::spi`]: a controller and its slaves are separate objects
 //! in a machine description and there is no `core::bus` yet, so they meet
 //! through [`buses`], a named rendezvous table. Both ends name the same bus
 //! (`bus = "i2c1"`).
@@ -117,8 +117,8 @@ use ::core::fmt;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use crate::core::state::{Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
+use rsemu_core::state::{Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
 
 // ---------------------------------------------------------------------------
 // Framing
@@ -172,7 +172,7 @@ impl fmt::Display for Direction {
 /// The ninth bit of every byte (§3.1.6).
 ///
 /// A real `enum` rather than a `bool`, and this is exactly the case
-/// [`Level`](crate::core::wire::Level) is an enum for: the acknowledge is
+/// [`Level`](rsemu_core::wire::Level) is an enum for: the acknowledge is
 /// **active low** on the wire, so `true` at a call site means whichever of the
 /// two a reader guesses. It also never gains a third value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -189,16 +189,16 @@ impl Ack {
     ///
     /// Low is [`Ack::Ack`] — the acknowledge is active low.
     #[must_use]
-    pub const fn from_level(level: crate::core::wire::Level) -> Ack {
+    pub const fn from_level(level: rsemu_core::wire::Level) -> Ack {
         if level.is_low() { Ack::Ack } else { Ack::Nack }
     }
 
     /// The level a receiver drives to give this acknowledge.
     #[must_use]
-    pub const fn level(self) -> crate::core::wire::Level {
+    pub const fn level(self) -> rsemu_core::wire::Level {
         match self {
-            Ack::Ack => crate::core::wire::Level::Low,
-            Ack::Nack => crate::core::wire::Level::High,
+            Ack::Ack => rsemu_core::wire::Level::Low,
+            Ack::Nack => rsemu_core::wire::Level::High,
         }
     }
 
@@ -396,7 +396,7 @@ pub const STOP_HALF_PERIODS: u32 = 2;
 
 /// A peripheral on an I²C bus, as the bus sees it.
 ///
-/// Byte-level on purpose, for the same reason [`SpiSlave`](crate::bus::spi::SpiSlave)
+/// Byte-level on purpose, for the same reason [`SpiSlave`](crate::spi::SpiSlave)
 /// is word-level: a datasheet describes a transaction in bytes, and a device
 /// model that had to reassemble them from bit transitions would be writing
 /// [`wires::SlaveWires`] again, differently, once per device.
@@ -504,7 +504,7 @@ pub trait I2cSlave: Send + Sync + fmt::Debug {
 
     /// What [`read`](I2cSlave::read) would return, without any side effect.
     ///
-    /// The [`MemAttrs::debug`](crate::core::space::MemAttrs::debug) rule applied
+    /// The [`MemAttrs::debug`](rsemu_core::space::MemAttrs::debug) rule applied
     /// to a bus rather than to a register block. Defaults to all-ones, which is
     /// what an undriven, pulled-up SDA reads as.
     fn peek(&self) -> u8 {
@@ -522,7 +522,7 @@ pub trait I2cSlave: Send + Sync + fmt::Debug {
 /// says `link = "transactional"` has made a choice; one that never mentions it
 /// has inherited a default, which is exactly the accident
 /// `docs/buses/low-speed.md` asks us to avoid. Controllers therefore make the
-/// property *required*, as [`crate::bus::spi`] does.
+/// property *required*, as [`crate::spi`] does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub enum Link {
     /// One call per bus event through [`I2cBus`]. No wires move.
@@ -581,7 +581,7 @@ impl fmt::Display for Link {
 /// The rank an [`I2cBus`]'s own routing state takes.
 ///
 /// **Not [`LockRank::BUS`]**, for the reason `docs/buses/low-speed.md` records
-/// and [`crate::bus::spi::FABRIC_RANK`] found the hard way: a CPU core holds its
+/// and [`crate::spi::FABRIC_RANK`] found the hard way: a CPU core holds its
 /// execution state across a guest access — the RISC-V hart's session mutex *is*
 /// `LockRank::BUS` — so by the time an MMIO write reaches a device, `BUS` is
 /// already held. A fabric that also took `BUS` would be a lock-order violation
@@ -621,7 +621,7 @@ pub const WIRES_RANK: LockRank = LockRank::new(0x4900);
 /// changes: the fabric still releases its lock before it calls a slave, and
 /// the slaves take their own ranks from there.
 ///
-/// [`LockRank::BUS_LOCK`]: crate::core::sync::LockRank::BUS_LOCK
+/// [`LockRank::BUS_LOCK`]: rsemu_core::sync::LockRank::BUS_LOCK
 pub const BRIDGE_RANK: LockRank = LockRank::new(0x4480);
 
 /// How many devices one bus routes.
@@ -690,7 +690,7 @@ impl Transaction {
     /// # Errors
     ///
     /// Whatever the sink reports.
-    pub fn save<S: Sink + ?Sized>(open: Option<Transaction>, w: &mut S) -> crate::core::Result<()> {
+    pub fn save<S: Sink + ?Sized>(open: Option<Transaction>, w: &mut S) -> rsemu_core::Result<()> {
         let t = open.unwrap_or(Transaction {
             dir: Direction::Write,
             addressed: 0,
@@ -706,7 +706,7 @@ impl Transaction {
     /// # Errors
     ///
     /// Whatever the source reports.
-    pub fn load<'a, S: Source<'a> + ?Sized>(r: &mut S) -> crate::core::Result<Option<Transaction>> {
+    pub fn load<'a, S: Source<'a> + ?Sized>(r: &mut S) -> rsemu_core::Result<Option<Transaction>> {
         let open = r.read_bool()?;
         let dir = if r.read_bool()? {
             Direction::Read
@@ -777,11 +777,11 @@ impl I2cBus {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::Config`] if the bus already holds [`MAX_SLAVES`].
-    pub fn attach(&self, slave: Arc<dyn I2cSlave>) -> crate::core::Result<()> {
+    /// [`rsemu_core::Error::Config`] if the bus already holds [`MAX_SLAVES`].
+    pub fn attach(&self, slave: Arc<dyn I2cSlave>) -> rsemu_core::Result<()> {
         let mut inner = self.inner.lock();
         if inner.slaves.len() >= MAX_SLAVES {
-            return Err(crate::core::Error::Config {
+            return Err(rsemu_core::Error::Config {
                 at: alloc::string::String::from("i2c bus"),
                 message: alloc::format!("an I2C bus in rsemu routes at most {MAX_SLAVES} devices"),
             });
@@ -849,7 +849,7 @@ impl I2cBus {
 
     /// Put an open transaction back where a snapshot found it, telling nobody.
     ///
-    /// For [`Device::load`](crate::core::device::Device::load) and nothing
+    /// For [`Device::load`](rsemu_core::device::Device::load) and nothing
     /// else. Which devices took the current transfer is routing the fabric
     /// holds, and the fabric is not a device: it has no chunk, and a restored
     /// machine starts with a fresh one that has seen no START. The slaves
@@ -1077,8 +1077,8 @@ impl Default for I2cBus {
 
 /// The named rendezvous: how a controller and its slaves find each other.
 ///
-/// Modelled on [`crate::bus::spi::buses`] and, under it,
-/// [`crate::host::chardev::ports`], and a seam for the same reason — a machine
+/// Modelled on [`crate::spi::buses`] and, under it,
+/// [`rsemu_core::host::chardev::ports`], and a seam for the same reason — a machine
 /// description can hand two independently constructed devices only a *name*,
 /// and `core::bus` (`ROADMAP.md` §4) does not exist yet. When it does, this
 /// becomes its registry and nothing else here changes.
@@ -1107,9 +1107,9 @@ pub mod buses {
     use alloc::sync::Arc;
     use alloc::vec::Vec;
 
-    use crate::core::error::Result;
-    use crate::core::hosts::{HostKind, HostObjects};
-    use crate::core::props::Props;
+    use rsemu_core::error::Result;
+    use rsemu_core::hosts::{HostKind, HostObjects};
+    use rsemu_core::props::Props;
 
     /// The kind an I²C bus is filed under in a build's [`HostObjects`].
     pub const KIND: HostKind = HostKind::rendezvous("i2c-bus");
@@ -1120,7 +1120,7 @@ pub mod buses {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::Config`] if another kind of host object is already open
+    /// [`rsemu_core::Error::Config`] if another kind of host object is already open
     /// under that name.
     pub fn open(hosts: &HostObjects, name: &str) -> Result<Arc<I2cBus>> {
         hosts.open(KIND, name, I2cBus::new)
@@ -1130,7 +1130,7 @@ pub mod buses {
     /// read for, creating it on first mention.
     ///
     /// The **device** side, called from `new(props)` — acquiring a host object
-    /// is allocation, and [`core::hosts`](crate::core::hosts) argues why. A
+    /// is allocation, and [`core::hosts`](rsemu_core::hosts) argues why. A
     /// `Props` that belongs to no build gets a private one, so a device a unit
     /// test constructed directly still works and simply meets nobody.
     ///

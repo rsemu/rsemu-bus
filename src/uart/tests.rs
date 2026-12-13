@@ -49,9 +49,9 @@ fn bytes_in_flight_are_each_ends_own_to_save_and_restore() {
     // A restored machine has a fresh link with nothing on it.
     let fresh = Arc::new(UartLink::new());
     let (a2, b2) = (fresh.end(Side::A), fresh.end(Side::B));
-    a2.load_in_flight(&mut crate::core::state::SliceSource::new(&for_a))
+    a2.load_in_flight(&mut rsemu_core::state::SliceSource::new(&for_a))
         .unwrap();
-    b2.load_in_flight(&mut crate::core::state::SliceSource::new(&for_b))
+    b2.load_in_flight(&mut rsemu_core::state::SliceSource::new(&for_b))
         .unwrap();
     let mut buf = [0u8; 8];
     assert_eq!(a2.read(&mut buf), 5);
@@ -80,7 +80,7 @@ fn more_bytes_in_flight_than_a_direction_holds_is_refused() {
 fn a_device_on_a_host_port_saves_no_bytes_and_refuses_any() {
     let mut none = Vec::new();
     save_in_flight(None, &mut none).unwrap();
-    load_in_flight(None, &mut crate::core::state::SliceSource::new(&none)).unwrap();
+    load_in_flight(None, &mut rsemu_core::state::SliceSource::new(&none)).unwrap();
 
     let link = Arc::new(UartLink::new());
     let (a, b) = (link.end(Side::A), link.end(Side::B));
@@ -88,7 +88,7 @@ fn a_device_on_a_host_port_saves_no_bytes_and_refuses_any() {
     let mut some = Vec::new();
     save_in_flight(Some(&b), &mut some).unwrap();
     assert!(
-        load_in_flight(None, &mut crate::core::state::SliceSource::new(&some)).is_err(),
+        load_in_flight(None, &mut rsemu_core::state::SliceSource::new(&some)).is_err(),
         "bytes on a link this device is not on"
     );
 }

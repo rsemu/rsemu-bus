@@ -74,7 +74,7 @@
 //! second `TOPOLOGY`-ranked lock and `core::sync`'s ladder panics on that in
 //! debug builds.
 //!
-//! [`super::super::super::dev::pc::pmc`] hit exactly this for the PAM registers
+//! [`rsemu_dev_pc::pmc`](https://docs.rs/rsemu-dev-pc/latest/rsemu_dev_pc/pmc/) hit exactly this for the PAM registers
 //! and answered it with [`AddressSpace::try_topology`], which is *order-exempt
 //! by construction* — a try-lock cannot wait, so it cannot be half of a deadlock
 //! cycle — plus a `stale` flag re-applied later. A BAR is the same shape and
@@ -100,7 +100,7 @@
 //! **That is only true of a board with one route to configuration space.** A
 //! q35 has two, and the one a UEFI firmware actually uses is ECAM — a window of
 //! *memory* in which the address is the configuration address (PCI Firmware
-//! Specification 3.0 §4.1, and [`crate::dev::q35::ecam`]). Through it a BAR
+//! Specification 3.0 §4.1, and [`rsemu_dev_pc::q35::ecam`](https://docs.rs/rsemu-dev-pc/latest/rsemu_dev_pc/q35/ecam/)). Through it a BAR
 //! write is a memory access, the read guard it holds is the memory space's own,
 //! the try-lock fails — and so does the retry at the next configuration access,
 //! because that one is another memory access. For ever. The symptom is a
@@ -113,7 +113,7 @@
 //! owes a retopology ([`super::PciBus::retopology_owed`]), and a device with a
 //! clock domain drains it from `Device::advance_to`, which the run loop calls
 //! with no access in flight. On a q35 that device is the host bridge
-//! ([`crate::dev::q35::mch`]), which already keeps a clock domain for exactly
+//! ([`rsemu_dev_pc::q35::mch`](https://docs.rs/rsemu-dev-pc/latest/rsemu_dev_pc/q35/mch/)), which already keeps a clock domain for exactly
 //! this reason — its own `PCIEXBAR` window moves from inside an ECAM write and
 //! met the problem first. The bound is one scheduler round:
 //! `Machine::advance_to` calls `Scheduler::sync_lazy_devices` after every
@@ -166,8 +166,8 @@
 //! the deferred action is the one already built above: the function reports
 //! [`is_stale`](Bars::is_stale), [`PciBus`](super::PciBus) remembers that some
 //! function owes a retopology, and a device with a clock domain drains it from
-//! `Device::advance_to`. [`crate::dev::pc::pmc`] is that device on a 440FX
-//! board and [`crate::dev::q35::mch`] on a q35, for the same reason in both
+//! `Device::advance_to`. [`rsemu_dev_pc::pmc`](https://docs.rs/rsemu-dev-pc/latest/rsemu_dev_pc/pmc/) is that device on a 440FX
+//! board and [`rsemu_dev_pc::q35::mch`](https://docs.rs/rsemu-dev-pc/latest/rsemu_dev_pc/q35/mch/) on a q35, for the same reason in both
 //! cases: the host bridge is the one object that knows every function on the
 //! fabric *and* has a moment with no access in flight.
 //!
@@ -233,10 +233,10 @@
 //! violation `core::space` names, so a cross-space placement is two steps and
 //! one of them may succeed while the other is deferred.
 //!
-//! [`AddressSpace::topology`]: crate::core::space::AddressSpace::topology
-//! [`AddressSpace::try_topology`]: crate::core::space::AddressSpace::try_topology
-//! [`remap`]: crate::core::space::TopologyGuard::remap
-//! [`reprotect`]: crate::core::space::TopologyGuard::reprotect
+//! [`AddressSpace::topology`]: rsemu_core::space::AddressSpace::topology
+//! [`AddressSpace::try_topology`]: rsemu_core::space::AddressSpace::try_topology
+//! [`remap`]: rsemu_core::space::TopologyGuard::remap
+//! [`reprotect`]: rsemu_core::space::TopologyGuard::reprotect
 
 use ::core::fmt;
 use alloc::collections::BTreeMap;
@@ -245,9 +245,9 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 
 use super::config::{COMMAND_IO, COMMAND_MEMORY};
-use crate::core::error::{Error, Result};
-use crate::core::space::{AddressSpace, Mapping, MappingId, Perms, RegionRef};
-use crate::core::sync::{LockRank, Mutex};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::space::{AddressSpace, Mapping, MappingId, Perms, RegionRef};
+use rsemu_core::sync::{LockRank, Mutex};
 
 /// Which of a machine's two spaces a window goes in.
 ///
@@ -637,7 +637,7 @@ impl Bars {
     /// For the window whose contents belong to **another object**: a display
     /// adapter's linear framebuffer is the display device's memory, and a
     /// machine graph only introduces two objects to each other at
-    /// [`Instance::bind`](crate::machine::realize::Instance::bind) — long
+    /// [`Instance::bind`](rsemu_core::machine::realize::Instance::bind) — long
     /// after the function declared how wide its window is. The size is the
     /// declaration's, because that is what firmware sizes the register for;
     /// the region may be smaller, and then the rest of the window decodes
@@ -898,7 +898,7 @@ impl Bars {
 
     /// Adopt `spaces` as where this function's windows go, and place whatever
     /// currently decodes. **Retopology**, and legal only where nothing is in
-    /// flight: [`Instance::bind`](crate::machine::realize::Instance::bind),
+    /// flight: [`Instance::bind`](rsemu_core::machine::realize::Instance::bind),
     /// which is what calls it.
     ///
     /// Out of reset that is nothing at all — `COMMAND` is zero, so no window
@@ -908,7 +908,7 @@ impl Bars {
     /// whatever else the board decodes there and, failing that, to the space's
     /// unassigned policy — which on a PC is "reads as ones". A no-permission
     /// mapping would instead raise
-    /// [`BusError::Protected`](crate::core::error::BusError::Protected) at an
+    /// [`BusError::Protected`](rsemu_core::error::BusError::Protected) at an
     /// address the machine is supposed to read `0xff` from, and firmware probes
     /// exactly such addresses.
     ///

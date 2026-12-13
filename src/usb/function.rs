@@ -14,7 +14,7 @@
 //! So [`Endpoint0`] is that state machine, a [`Function`] is the part that is
 //! genuinely the device's — its descriptors, its class requests, its endpoints
 //! — and [`Peripheral`] is the two of them as a [`super::UsbDevice`]. It is
-//! the same division [`crate::bus::spi::Shifter`] makes for SPI and for the
+//! the same division [`crate::spi::Shifter`] makes for SPI and for the
 //! same reason.
 //!
 //! # The three stages
@@ -47,9 +47,9 @@ use super::{
     Completion, DeviceAddress, Direction, EP0_RANK, Recipient, RequestKind, SetupPacket, Speed,
     Status, UsbDevice, feature, request,
 };
-use crate::core::error::{Error, Result};
-use crate::core::state::{Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::state::{Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
 
 /// The class-specific half of a device: what [`Endpoint0`] cannot know.
 ///
@@ -219,7 +219,7 @@ struct Ep0State {
 ///
 /// One mutex at [`EP0_RANK`], between the fabric and the device's own state,
 /// and it **is** held across calls into the [`Function`] — deliberately, as
-/// [`crate::bus::spi::SlavePins`] holds its shifter across the call into the
+/// [`crate::spi::SlavePins`] holds its shifter across the call into the
 /// slave. Serving a request is one step and letting a second transaction
 /// interleave in the middle of it would be a bug, not a feature. The function's
 /// own state therefore has to rank below, which [`LockRank::DEVICE`] does.
@@ -380,7 +380,7 @@ impl Endpoint0 {
 
     /// What the next data-stage `IN` would return, without taking it.
     ///
-    /// The [`crate::core::space::MemAttrs::debug`] rule applied to the default
+    /// The [`rsemu_core::space::MemAttrs::debug`] rule applied to the default
     /// pipe: the outgoing bytes of a control transfer are already computed and
     /// sitting in a buffer, so a debugger may see them, and seeing them must
     /// not advance the offset. [`Completion::nak`] when there is no data stage

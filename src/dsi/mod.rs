@@ -28,9 +28,9 @@
 //! # The handles
 //!
 //! A peripheral publishes a [`DsiPort`] as
-//! [`ExportId::DSI_PERIPHERAL`](crate::core::device::ExportId::DSI_PERIPHERAL),
+//! [`ExportId::DSI_PERIPHERAL`](rsemu_core::device::ExportId::DSI_PERIPHERAL),
 //! and a display controller that can feed a link publishes a [`SourcePort`]
-//! as [`ExportId::PIXEL_SOURCE`](crate::core::device::ExportId::PIXEL_SOURCE).
+//! as [`ExportId::PIXEL_SOURCE`](rsemu_core::device::ExportId::PIXEL_SOURCE).
 //! The host names both in its machine-file object (`panel = lcd`, `ltdc =
 //! ltdc`) and takes them at bind.
 //!
@@ -218,7 +218,7 @@ pub trait PixelSource: Send + Sync + fmt::Debug {
     fn generation(&self) -> u64;
 
     /// Fill `dst` with active line `y` as RGB intensities. **No side
-    /// effects**: the [`MemAttrs::debug`](crate::core::space::MemAttrs::debug)
+    /// effects**: the [`MemAttrs::debug`](rsemu_core::space::MemAttrs::debug)
     /// rule applied to a picture.
     fn read_line(&self, y: u32, dst: &mut [[u8; 3]]);
 }
@@ -258,12 +258,12 @@ pub trait DsiPeripheral: Send + Sync + fmt::Debug {
 }
 
 /// The handle a DSI peripheral publishes as
-/// [`ExportId::DSI_PERIPHERAL`](crate::core::device::ExportId::DSI_PERIPHERAL).
+/// [`ExportId::DSI_PERIPHERAL`](rsemu_core::device::ExportId::DSI_PERIPHERAL).
 #[derive(Debug, Clone)]
 pub struct DsiPort(pub Arc<dyn DsiPeripheral>);
 
 /// The handle a display controller publishes as
-/// [`ExportId::PIXEL_SOURCE`](crate::core::device::ExportId::PIXEL_SOURCE).
+/// [`ExportId::PIXEL_SOURCE`](rsemu_core::device::ExportId::PIXEL_SOURCE).
 #[derive(Debug, Clone)]
 pub struct SourcePort(pub Arc<dyn PixelSource>);
 

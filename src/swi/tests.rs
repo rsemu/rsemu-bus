@@ -10,8 +10,8 @@ use super::*;
 use alloc::collections::VecDeque;
 use alloc::vec;
 
-use crate::core::hosts::HostObjects;
-use crate::core::sync::Mutex;
+use rsemu_core::hosts::HostObjects;
+use rsemu_core::sync::Mutex;
 
 /// A part that records what it was handed and drives back whatever it was
 /// given to say.

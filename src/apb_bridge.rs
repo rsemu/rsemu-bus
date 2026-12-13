@@ -72,16 +72,16 @@
 use alloc::boxed::Box;
 use alloc::sync::Arc;
 
-use crate::core::device::{
+use rsemu_core::device::{
     Device, DeviceClass, Export, ExportId, PropertySpec, RealizeCtx, ResetKind,
 };
-use crate::core::error::Result;
-use crate::core::props::{Props, ValueKind};
-use crate::core::sched::{AccessKind, LazyHandle};
-use crate::core::space::{BridgePort, BridgeTiming, MemAttrs};
-use crate::core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use crate::core::sync::{AtomicU64, LockRank, Mutex, Ordering};
-use crate::machine::realize::Instance;
+use rsemu_core::error::Result;
+use rsemu_core::machine::realize::Instance;
+use rsemu_core::props::{Props, ValueKind};
+use rsemu_core::sched::{AccessKind, LazyHandle};
+use rsemu_core::space::{BridgePort, BridgeTiming, MemAttrs};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::sync::{AtomicU64, LockRank, Mutex, Ordering};
 
 /// The class name a machine description writes.
 pub const CLASS_NAME: &str = "amba.apb-bridge";
@@ -174,7 +174,7 @@ impl ApbBridge {
     ///
     /// # Errors
     ///
-    /// [`Error::Property`](crate::core::error::Error::Property) on a
+    /// [`Error::Property`](rsemu_core::error::Error::Property) on a
     /// `cycles` of zero or a property this class does not know.
     pub fn new(props: &Props) -> Result<ApbBridge> {
         let mut r = props.reader();
@@ -305,7 +305,7 @@ impl Instance for ApbBridge {}
 /// # Errors
 ///
 /// If something already claimed the name.
-pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
+pub fn register(registry: &mut rsemu_core::Registry) -> Result<()> {
     registry.add(&CLASS)
 }
 
@@ -314,14 +314,14 @@ pub fn register(registry: &mut crate::core::Registry) -> Result<()> {
 /// # Errors
 ///
 /// If the name is already bound.
-pub fn bind(bindings: &mut crate::machine::Bindings) -> Result<()> {
+pub fn bind(bindings: &mut rsemu_core::machine::Bindings) -> Result<()> {
     bindings.bind(CLASS_NAME, |props| Ok(Arc::new(ApbBridge::new(props)?)))
 }
 
 /// The validator's view of this class.
 #[must_use]
-pub fn schema() -> crate::machine::validate::ClassSchema {
-    use crate::machine::validate::{ClassSchema, PropSchema};
+pub fn schema() -> rsemu_core::machine::validate::ClassSchema {
+    use rsemu_core::machine::validate::{ClassSchema, PropSchema};
     ClassSchema::new(CLASS_NAME)
         .prop(PropSchema::new("cycles", ValueKind::Uint))
         .prop(PropSchema::new("posted-writes", ValueKind::Bool))

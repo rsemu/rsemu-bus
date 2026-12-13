@@ -1,15 +1,15 @@
 //! The fabric on its own: routing, ports, speeds and the encodings.
 //!
 //! What a controller does with all this is tested where the controllers are
-//! (`crate::dev::usb::ehci`), and what a real device does with it is tested
-//! where the device is (`crate::dev::usb::hid`). These are the parts that
+//! (`rsemu_dev_usb::ehci`), and what a real device does with it is tested
+//! where the device is (`rsemu_dev_usb::hid`). These are the parts that
 //! belong to neither.
 
 use super::*;
 
 use alloc::vec::Vec;
 
-use crate::core::sync::{LockRank, Mutex};
+use rsemu_core::sync::{LockRank, Mutex};
 
 // ---------------------------------------------------------------------------
 // Encodings
@@ -430,7 +430,7 @@ fn the_default_peek_does_not_invent_data() {
 
 #[test]
 fn a_name_reaches_the_same_bus_from_both_ends() {
-    use crate::core::HostObjects;
+    use rsemu_core::HostObjects;
 
     let hosts = HostObjects::new();
     assert!(buses::get(&hosts, "usb0").unwrap().is_none());
@@ -865,10 +865,10 @@ fn taker_bus() -> (Arc<UsbBus>, Arc<Taker>) {
 }
 
 fn round_trip(transfer: &ControlTransfer) -> ControlTransfer {
-    use crate::core::state::Source as _;
+    use rsemu_core::state::Source as _;
     let mut bytes = Vec::new();
     transfer.save(&mut bytes).expect("a Vec takes anything");
-    let mut source = crate::core::state::SliceSource::new(&bytes);
+    let mut source = rsemu_core::state::SliceSource::new(&bytes);
     let back = ControlTransfer::load(&mut source).expect("it loads");
     assert_eq!(source.remaining(), 0, "load read exactly what save wrote");
     back
@@ -983,7 +983,7 @@ fn a_transfer_snapshot_step_could_never_have_produced_is_refused() {
     let mut good = Vec::new();
     transfer.save(&mut good).expect("it saves");
     let load =
-        |bytes: &[u8]| ControlTransfer::load(&mut crate::core::state::SliceSource::new(bytes));
+        |bytes: &[u8]| ControlTransfer::load(&mut rsemu_core::state::SliceSource::new(bytes));
     assert!(load(&good).is_ok());
 
     // Layout: version, setup[8], endpoint, stage, data (u64 + 3), sent (u64),

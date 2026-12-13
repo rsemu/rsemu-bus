@@ -75,11 +75,11 @@ use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
 
 use super::{BusWidth, I8080Slave};
-use crate::core::device::SinkPin;
-use crate::core::error::Result;
-use crate::core::state::{Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::core::wire::{Drive, Level, WireId, WireSink, WireSource};
+use rsemu_core::device::SinkPin;
+use rsemu_core::error::Result;
+use rsemu_core::state::{Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_core::wire::{Drive, Level, WireId, WireSink, WireSource};
 
 /// The pin names a machine description writes, and the wire lines they map to.
 pub mod pin {
@@ -175,7 +175,7 @@ enum Strobe {
     Release,
 }
 
-/// A panel's 8080 pins: the GPIO front end of [`crate::bus::i8080`].
+/// A panel's 8080 pins: the GPIO front end of [`crate::i8080`].
 ///
 /// Wrap one around the same `Arc<dyn I8080Slave>` a [`Port`](super::Port)
 /// would take and forward the device's `sink`, `connect` and `announce` for
@@ -231,7 +231,7 @@ impl Pins {
     }
 
     /// A sink for the input pin `name`, for
-    /// [`Device::sink`](crate::core::device::Device::sink), or `None` for a
+    /// [`Device::sink`](rsemu_core::device::Device::sink), or `None` for a
     /// name that is not one of these pins.
     #[must_use]
     pub fn port_sink(self: &Arc<Self>, name: &str) -> Option<SinkPin> {

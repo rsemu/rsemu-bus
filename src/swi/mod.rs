@@ -11,7 +11,7 @@
 //! — it is not permissively licensed, whatever `ROADMAP.md`'s issue text once
 //! said — and no emulator was consulted (`ROADMAP.md` §1).
 //!
-//! # Why this is not [`crate::bus::i2c`] and not a GPIO
+//! # Why this is not [`crate::i2c`] and not a GPIO
 //!
 //! SWI is one wire, `SDA`, and there is no clock on it at all: it is
 //! *asynchronously timed*, and the receiver recovers the bit from pulse widths
@@ -83,7 +83,7 @@
 //!   tokens and drives its answer back on it
 //!   (`dev::atmel::atecc`, "The single wire on a pin"). The
 //!   timings live with the part, as tWLO does here.
-//! * **Time.** Like [`crate::bus::i2c::I2cBus`], this fabric holds no clock:
+//! * **Time.** Like [`crate::i2c::I2cBus`], this fabric holds no clock:
 //!   *time belongs to the host*, which is the only end with a baud generator.
 //!   A UART model that drives this link charges its own scheduler a frame time
 //!   per frame, and pulls the part's tokens at the instants they are on the
@@ -101,7 +101,7 @@
 //!   distance misframes (rsemu #225). So the instant travels with the token,
 //!   measured from the one point both ends' clocks agree on without a lock:
 //!   the position the scheduler last published for every lazily-advanced
-//!   device at once ([`crate::core::sched::LazyHandle::present_tick`]), in
+//!   device at once ([`rsemu_core::sched::LazyHandle::present_tick`]), in
 //!   picoseconds, which each end converts with its own rate.
 //!
 //! # A real UART on the line
@@ -118,7 +118,7 @@
 //!
 //! # Finding each other
 //!
-//! As in [`crate::bus::i2c::buses`]: a named rendezvous table, [`links`], since
+//! As in [`crate::i2c::buses`]: a named rendezvous table, [`links`], since
 //! a machine description can only hand two independently constructed objects a
 //! *name*. The in-tree host end is `st.usart` with `swi = "<link>"` (under
 //! `timing = "brr"`, with its `kernel-hz`); a test or a downstream driver can
@@ -132,8 +132,8 @@ use ::core::fmt;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use crate::core::error::{Error, Result};
-use crate::core::sync::{LockRank, Mutex};
+use rsemu_core::error::{Error, Result};
+use rsemu_core::sync::{LockRank, Mutex};
 
 // ---------------------------------------------------------------------------
 // Where this module sits in the lock ladder
@@ -141,8 +141,8 @@ use crate::core::sync::{LockRank, Mutex};
 
 /// The rank a [`SwiLink`]'s own state takes.
 ///
-/// The same band [`crate::bus::i2c::FABRIC_RANK`] and
-/// [`crate::bus::spi::FABRIC_RANK`] sit in, one step further along so all three
+/// The same band [`crate::i2c::FABRIC_RANK`] and
+/// [`crate::spi::FABRIC_RANK`] sit in, one step further along so all three
 /// can appear in one machine without their ladders colliding, and — for the
 /// reason those two record — **not** [`LockRank::BUS`], which a CPU core is
 /// already holding by the time an MMIO write reaches a device.
@@ -598,7 +598,7 @@ pub fn receive(token: Token, data_bits: u32, bit_ps: u64, three_samples: bool) -
 /// A part listening on a single wire.
 ///
 /// One call per UART frame in each direction, because on this bus a frame *is*
-/// a bit. A device implements this beside its [`crate::bus::i2c::I2cSlave`]
+/// a bit. A device implements this beside its [`crate::i2c::I2cSlave`]
 /// face and shares one packet layer between them, which is what the ATECC
 /// model does.
 pub trait SwiSlave: Send + Sync + fmt::Debug {
@@ -613,7 +613,7 @@ pub trait SwiSlave: Send + Sync + fmt::Debug {
     ///
     /// `from_present_ps` is the token's falling edge in picoseconds after
     /// the position the scheduler last published for every lazily-advanced
-    /// device ([`crate::core::sched::LazyHandle::present_tick`]) — negative
+    /// device ([`rsemu_core::sched::LazyHandle::present_tick`]) — negative
     /// for a token that began before it, which is the usual case: a host
     /// end delivers its frames from its own catch-up, after they ended. Both
     /// ends' published positions are the same instant, so the device takes
@@ -892,7 +892,7 @@ impl SwiLink {
 
 /// The named table a host and a part meet through.
 ///
-/// Exactly [`crate::bus::i2c::buses`]'s shape, for exactly its reason: a
+/// Exactly [`crate::i2c::buses`]'s shape, for exactly its reason: a
 /// machine description can hand two independently constructed objects a *name*
 /// and nothing else. Both ends write `link = "swi0"`.
 pub mod links {
@@ -901,9 +901,9 @@ pub mod links {
     use alloc::sync::Arc;
     use alloc::vec::Vec;
 
-    use crate::core::error::Result;
-    use crate::core::hosts::{HostKind, HostObjects};
-    use crate::core::props::Props;
+    use rsemu_core::error::Result;
+    use rsemu_core::hosts::{HostKind, HostObjects};
+    use rsemu_core::props::Props;
 
     /// The kind an SWI link is filed under in a build's [`HostObjects`].
     pub const KIND: HostKind = HostKind::rendezvous("swi-link");
@@ -914,7 +914,7 @@ pub mod links {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::Config`] if another kind of host object is already open
+    /// [`rsemu_core::Error::Config`] if another kind of host object is already open
     /// under that name.
     pub fn open(hosts: &HostObjects, name: &str) -> Result<Arc<SwiLink>> {
         hosts.open(KIND, name, SwiLink::new)

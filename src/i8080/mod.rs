@@ -55,7 +55,7 @@
 //! address pins. On an STM32 NOR/SRAM bank of sixteen-bit width, `FMC_A[n]` is
 //! byte-address bit `n + 1` — for a sixteen-bit memory the controller drives
 //! `HADDR[25:1]` onto `FMC_A[24:0]` (RM0090's NOR/PSRAM address-mapping table,
-//! and `crate::dev::stm32::fmc` quotes RM0351's identical note) — so `A16` is
+//! and `rsemu_dev_stm32::fmc` quotes RM0351's identical note) — so `A16` is
 //! `dcx-bit = 17` and the panel's data register is at `+0x2_0000`; on an
 //! eight-bit bank it is bit 16. That is why the property names a bit of the *offset* and not a pin.
 //!
@@ -94,9 +94,9 @@
 use ::core::fmt;
 use alloc::sync::Arc;
 
-use crate::core::error::BusError;
-use crate::core::space::{AccessConstraints, MemAttrs, MemOps, MemResult};
-use crate::core::value::{Endian, Width};
+use rsemu_core::error::BusError;
+use rsemu_core::space::{AccessConstraints, MemAttrs, MemOps, MemResult};
+use rsemu_core::value::{Endian, Width};
 
 pub mod pins;
 

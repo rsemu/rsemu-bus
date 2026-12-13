@@ -2,9 +2,8 @@
 //! bus components that are device classes of their own — the SPI controller
 //! and the APB bridge.
 //!
-//! [`crate::bus`] is the family's module, but its root only declares the
-//! bus modules, each under its own feature; the registration lives here,
-//! always compiled, with one `#[cfg]` arm per component.
+//! Each bus module has a Cargo feature. [`register`] adds the enabled
+//! device classes to a catalog.
 
 #![cfg_attr(not(feature = "std"), no_std)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
@@ -13,29 +12,6 @@ extern crate alloc;
 
 /// Package version of this crate, for recording the build alongside a snapshot.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-
-// Path-preserving imports (rsemu docs/split/design.md §1.1). The code here
-// moved out of the rsemu monolith and still names `crate::core::…`,
-// `crate::dev::…` and so on; these resolve those paths to the crates that
-// hold them now. Transitional: the paths can be rewritten to the direct form
-// at leisure.
-#[allow(unused_imports)]
-use crate as bus;
-#[allow(unused_imports)]
-use crate as family;
-#[allow(unused_imports)]
-use rsemu_core as core;
-#[allow(unused_imports)]
-use rsemu_core::host;
-#[allow(unused_imports)]
-use rsemu_core::machine;
-#[allow(unused_imports)]
-pub(crate) mod dev {
-    #[cfg(feature = "dev-apb-bridge")]
-    pub(crate) use crate::apb_bridge;
-    pub(crate) use rsemu_core::dev::*;
-    pub(crate) use rsemu_core::dt::fdt;
-}
 
 #[cfg(feature = "bus-dsi")]
 #[cfg_attr(docsrs, doc(cfg(feature = "bus-dsi")))]
@@ -74,7 +50,7 @@ pub mod usb;
 pub mod apb_bridge;
 
 /// Register the bus classes this build has with a
-/// [`Catalog`](crate::machine::Catalog), under the family key `bus`: its
+/// [`Catalog`](rsemu_core::machine::Catalog), under the family key `bus`: its
 /// classes, bindings, schemas and snapshot migrations (`docs/split/design.md`
 /// §2.1). A second call is a no-op.
 ///
@@ -84,19 +60,19 @@ pub mod apb_bridge;
 // Every component is optional, and a build with none still compiles this
 // module.
 #[allow(unused_variables)]
-pub fn register(c: &mut crate::machine::Catalog) -> crate::core::Result<()> {
+pub fn register(c: &mut rsemu_core::machine::Catalog) -> rsemu_core::Result<()> {
     c.versioned_family("bus", crate::VERSION, |c| {
         #[cfg(feature = "dev-apb-bridge")]
         c.add_classes(
-            crate::dev::apb_bridge::register,
-            crate::dev::apb_bridge::bind,
-            [crate::dev::apb_bridge::schema()],
+            crate::apb_bridge::register,
+            crate::apb_bridge::bind,
+            [crate::apb_bridge::schema()],
         )?;
         #[cfg(feature = "bus-spi")]
         c.add_classes(
-            crate::bus::spi::controller::register,
-            crate::bus::spi::controller::bind,
-            [crate::bus::spi::controller::schema()],
+            crate::spi::controller::register,
+            crate::spi::controller::bind,
+            [crate::spi::controller::schema()],
         )?;
         Ok(())
     })

@@ -9,7 +9,7 @@
 //!   a function number. Everything about configuration space is keyed by one.
 //! * **[`PciFunction`]** — what a device presents *to* configuration cycles.
 //!   256 bytes of per-function register file, and nothing else. A function's
-//!   memory and I/O windows are ordinary [`Region`](crate::core::space::Region)s
+//!   memory and I/O windows are ordinary [`Region`](rsemu_core::space::Region)s
 //!   that its own `Device` publishes; the fabric never sees them, exactly as a
 //!   real bridge never sees anything but the address on the wires.
 //! * **[`PciBus`]** — the fabric: which function answers at which [`Bdf`], and
@@ -40,7 +40,7 @@
 //!
 //! # Finding each other
 //!
-//! As in [`crate::bus::spi`] and [`crate::bus::i2c`]: a host bridge and the
+//! As in [`crate::spi`] and [`crate::i2c`]: a host bridge and the
 //! functions on its bus are separate objects in a machine description, there is
 //! no `core::bus` yet (`ROADMAP.md` §4), and a machine file can hand two
 //! independently constructed devices only a *name*. So they meet through
@@ -97,11 +97,11 @@ use alloc::string::String;
 use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
 
-use crate::core::error::{BusError, Error, Result};
-use crate::core::space::{AccessConstraints, MemAttrs, MemOps, MemResult};
-use crate::core::sync::{LockRank, Mutex};
-use crate::core::value::{Endian, Width};
-use crate::core::wire::{Level, WireSource};
+use rsemu_core::error::{BusError, Error, Result};
+use rsemu_core::space::{AccessConstraints, MemAttrs, MemOps, MemResult};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_core::value::{Endian, Width};
+use rsemu_core::wire::{Level, WireSource};
 
 // ---------------------------------------------------------------------------
 // addressing
@@ -407,7 +407,7 @@ impl PciBus {
     /// safe point, or machine assembly. That is the whole point of it: a BAR
     /// programmed through ECAM is moved by a *memory* access, so the retry
     /// cannot be another configuration cycle. `src/bus/pci/bar.rs`'s module
-    /// docs carry the argument, and `crate::dev::q35::mch` is what calls this.
+    /// docs carry the argument, and `rsemu_dev_pc::q35::mch` is what calls this.
     ///
     /// The flag is cleared **before** the sweep rather than after, so a
     /// configuration access that races this and leaves something owed cannot
@@ -856,13 +856,13 @@ const CONFADD_MASK: u32 = CONFIG_ENABLE | 0x00ff_fffc;
 /// strongly, the register file would hold the ports, and the ports would hold
 /// the fabric. Nothing collects that, and the whole machine leaks. It has been
 /// found twice by LeakSanitizer under two different fuzz targets, once in
-/// [`crate::dev::q35::mch`] and once in [`crate::dev::pc::pmc`], and each was
+/// [`rsemu_dev_pc::q35::mch`](https://docs.rs/rsemu-dev-pc/latest/rsemu_dev_pc/q35/mch/) and once in [`rsemu_dev_pc::pmc`](https://docs.rs/rsemu-dev-pc/latest/rsemu_dev_pc/pmc/), and each was
 /// fixed by moving the ports out to the `Device` — a fix that has to be
 /// remembered every time someone writes a third host bridge.
 ///
 /// So the weak handle is here instead, where it is remembered once. **The
 /// owner must keep the fabric alive**, which every caller does anyway: a build
-/// files its fabrics in its [`HostObjects`](crate::core::hosts::HostObjects)
+/// files its fabrics in its [`HostObjects`](rsemu_core::hosts::HostObjects)
 /// under [`buses`], and a host bridge device holds its own `Arc<PciBus>`. With
 /// the fabric gone the ports decode nothing — a read is all ones, which is what
 /// a master abort gives, and a write goes nowhere.
@@ -908,7 +908,7 @@ impl ConfigPorts {
     /// # Why this exists
     ///
     /// Because a real chipset's decode includes the byte enables and an
-    /// [`AddressSpace`](crate::core::space::AddressSpace) decodes by address
+    /// [`AddressSpace`](rsemu_core::space::AddressSpace) decodes by address
     /// alone. `CONFADD` occupies `0xcf8`-`0xcfb` and is claimed only by a Dword
     /// access; the reset control register at `0xcf9` is claimed only by a byte
     /// access, and on a real board it is in a different chip. Both have to
@@ -1242,8 +1242,8 @@ pub mod config {
 /// The named rendezvous: how a host bridge and the functions on its bus find
 /// each other.
 ///
-/// Modelled on [`crate::bus::spi::buses`] and, under it,
-/// [`crate::host::chardev::ports`] — a seam for the same reason, and it becomes
+/// Modelled on [`crate::spi::buses`] and, under it,
+/// [`rsemu_core::host::chardev::ports`] — a seam for the same reason, and it becomes
 /// `core::bus`'s registry when that lands.
 ///
 /// ```
@@ -1268,9 +1268,9 @@ pub mod buses {
     use super::PciBus;
     use alloc::sync::Arc;
 
-    use crate::core::error::Result;
-    use crate::core::hosts::{HostKind, HostObjects};
-    use crate::core::props::Props;
+    use rsemu_core::error::Result;
+    use rsemu_core::hosts::{HostKind, HostObjects};
+    use rsemu_core::props::Props;
 
     /// The kind a PCI fabric is filed under in a build's [`HostObjects`].
     pub const KIND: HostKind = HostKind::rendezvous("pci-bus");
@@ -1279,7 +1279,7 @@ pub mod buses {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::Config`] if another kind of host object is already open
+    /// [`rsemu_core::Error::Config`] if another kind of host object is already open
     /// under that name.
     pub fn open(hosts: &HostObjects, name: &str) -> Result<Arc<PciBus>> {
         hosts.open(KIND, name, PciBus::new)

@@ -31,9 +31,9 @@ use super::*;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::core::state::SliceSource;
-use crate::core::sync::{AtomicBool, AtomicU32, LockRank, Mutex};
-use crate::core::wire::{Level, Wire, WireId, WireSource};
+use rsemu_core::state::SliceSource;
+use rsemu_core::sync::{AtomicBool, AtomicU32, LockRank, Mutex};
+use rsemu_core::wire::{Level, Wire, WireId, WireSource};
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -134,11 +134,11 @@ impl I2cSlave for Recorder {
 
     fn start_condition(&self) {
         self.starts
-            .fetch_add(1, crate::core::sync::Ordering::Relaxed);
+            .fetch_add(1, rsemu_core::sync::Ordering::Relaxed);
     }
 
     fn stretching(&self) -> bool {
-        self.stretch.load(crate::core::sync::Ordering::Relaxed)
+        self.stretch.load(rsemu_core::sync::Ordering::Relaxed)
     }
 
     fn peek(&self) -> u8 {
@@ -642,7 +642,7 @@ fn a_wired_target_is_told_of_every_start_before_its_address() {
     let addr = Address::Seven(0x65);
     let slave = Recorder::new(addr, &[0x31]);
     let harness = Harness::new(1, &[Arc::clone(&slave) as Arc<dyn I2cSlave>]);
-    let starts = || slave.starts.load(crate::core::sync::Ordering::Relaxed);
+    let starts = || slave.starts.load(rsemu_core::sync::Ordering::Relaxed);
 
     assert_eq!(harness.run(MasterOp::Start).0, MasterEvent::Started);
     assert_eq!(starts(), 1);
@@ -678,7 +678,7 @@ fn a_slave_that_stretches_the_clock_stalls_a_wired_master() {
     // The device decides it needs time before the next byte.
     slave
         .stretch
-        .store(true, crate::core::sync::Ordering::Relaxed);
+        .store(true, rsemu_core::sync::Ordering::Relaxed);
     let byte = Address::Seven(0x50).first_byte(Direction::Write);
     assert!(harness.master().submit(MasterOp::Write(byte)));
 
@@ -730,7 +730,7 @@ fn a_slave_that_stretches_the_clock_stalls_a_wired_master() {
     // part happens on its own clock domain — here, explicitly.
     slave
         .stretch
-        .store(false, crate::core::sync::Ordering::Relaxed);
+        .store(false, rsemu_core::sync::Ordering::Relaxed);
     harness.slaves[0].refresh_stretch();
     let mut event = None;
     for _ in 0..64 {
@@ -1066,7 +1066,7 @@ fn a_target_half_stretches_as_a_level_on_scl_not_as_a_flag() {
     // The face needs time once it has taken the address, which is where the
     // nine-bit slot ends and where a real peripheral raises `ADDR`.
     face.stretch
-        .store(true, crate::core::sync::Ordering::Relaxed);
+        .store(true, rsemu_core::sync::Ordering::Relaxed);
     assert_eq!(
         bus.run(
             0,
@@ -1097,7 +1097,7 @@ fn a_target_half_stretches_as_a_level_on_scl_not_as_a_flag() {
     // Software served it. Only the face's own device can release this, which is
     // exactly the asymmetry §3.1.9 describes.
     face.stretch
-        .store(false, crate::core::sync::Ordering::Relaxed);
+        .store(false, rsemu_core::sync::Ordering::Relaxed);
     bus.parts[1].refresh_stretch();
     assert_eq!(bus.parts[1].scl().driving(), Level::High);
 
@@ -1137,7 +1137,7 @@ fn a_transmitter_that_stretches_is_asked_for_its_byte_when_it_lets_go() {
     // began the stretch reads a register nobody has filled yet.
     let slave = Recorder::new(Address::Seven(0x65), &[]);
     let harness = Harness::new(1, &[Arc::clone(&slave) as Arc<dyn I2cSlave>]);
-    let relaxed = crate::core::sync::Ordering::Relaxed;
+    let relaxed = rsemu_core::sync::Ordering::Relaxed;
     assert_eq!(harness.run(MasterOp::Start).0, MasterEvent::Started);
 
     // ST's `ADDR`: the device stretches once it has taken a read address.
@@ -1199,7 +1199,7 @@ fn a_target_half_that_stretches_is_asked_for_its_byte_when_it_lets_go() {
     // which runs the identical slot machine on a shared pin pair.
     let face = Recorder::new(Address::Seven(0x65), &[]);
     let bus = TwoWay::new(&[None, Some(Arc::clone(&face))]);
-    let relaxed = crate::core::sync::Ordering::Relaxed;
+    let relaxed = rsemu_core::sync::Ordering::Relaxed;
     assert_eq!(bus.run(0, MasterOp::Start), MasterEvent::Started);
     face.stretch.store(true, relaxed);
     assert_eq!(

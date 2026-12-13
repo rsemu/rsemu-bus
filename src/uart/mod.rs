@@ -12,7 +12,7 @@
 //! [`CharDevice`], with what one end writes arriving at the other's read. A
 //! machine file names the link on both devices (`link = "psc"`, `side = "a"`
 //! on one and `"b"` on the other) and they meet through the build's host
-//! object table as a [rendezvous](crate::core::hosts::HostKind::rendezvous) —
+//! object table as a [rendezvous](rsemu_core::hosts::HostKind::rendezvous) —
 //! nothing non-deterministic crosses it.
 //!
 //! # Back pressure
@@ -58,10 +58,10 @@ use alloc::format;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-use crate::core::error::{Error, Result};
-use crate::core::state::{Sink, Source};
-use crate::core::sync::{LockRank, Mutex};
-use crate::host::chardev::CharDevice;
+use rsemu_core::error::{Error, Result};
+use rsemu_core::host::chardev::CharDevice;
+use rsemu_core::state::{Sink, Source};
+use rsemu_core::sync::{LockRank, Mutex};
 
 /// How many bytes each direction holds before it pushes back.
 pub const LINK_CAPACITY: usize = 4096;
@@ -346,9 +346,9 @@ pub mod links {
     use super::UartLink;
     use alloc::sync::Arc;
 
-    use crate::core::error::Result;
-    use crate::core::hosts::{HostKind, HostObjects};
-    use crate::core::props::Props;
+    use rsemu_core::error::Result;
+    use rsemu_core::hosts::{HostKind, HostObjects};
+    use rsemu_core::props::Props;
 
     /// The kind a UART link is filed under.
     pub const KIND: HostKind = HostKind::rendezvous("uart-link");

@@ -14,12 +14,12 @@ use alloc::string::{String, ToString};
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::core::device::{Device, ResetKind};
-use crate::core::props::{Props, Value};
-use crate::core::space::{MemAttrs, MemOps, RegionKind, RegionRef};
-use crate::core::state::{MachineShape, Migrations, StateReader, StateWriter};
-use crate::core::sync::{LockRank, Mutex};
-use crate::core::wire::{Wire, WireId};
+use rsemu_core::device::{Device, ResetKind};
+use rsemu_core::props::{Props, Value};
+use rsemu_core::space::{MemAttrs, MemOps, RegionKind, RegionRef};
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
+use rsemu_core::sync::{LockRank, Mutex};
+use rsemu_core::wire::{Wire, WireId};
 
 // ---------------------------------------------------------------------------
 // A slave to talk to
@@ -299,7 +299,7 @@ fn check_format_names_the_chip_select_that_disagrees() {
 
 #[test]
 fn the_named_table_is_a_rendezvous_not_a_registry() {
-    use crate::core::HostObjects;
+    use rsemu_core::HostObjects;
 
     let hosts = HostObjects::new();
     let a = buses::open(&hosts, "spi0").unwrap();
@@ -652,7 +652,7 @@ fn anything_else_on_a_net_keeps_the_edges() {
 
     // A sink that is not a slave's pin at all — a GPIO pad, a probe.
     let (_, pins) = framed_pins();
-    let probe = Arc::new(crate::core::wire::EdgeLatch::new(Level::High));
+    let probe = Arc::new(rsemu_core::wire::EdgeLatch::new(Level::High));
     let sck = net(
         WireId::new(1),
         vec![
@@ -698,9 +698,9 @@ fn miso_must_be_the_parts_and_heard_by_the_master_alone() {
     let sck = net(WireId::new(1), vec![(pins.sink(pin::SCK), pin::SCK)]);
     let miso_id = WireId::new(9);
     // The master's MISO input, as the test recognises it by line.
-    let own = Arc::new(crate::core::wire::EdgeLatch::new(Level::High));
+    let own = Arc::new(rsemu_core::wire::EdgeLatch::new(Level::High));
     let miso = net(miso_id, vec![(Arc::clone(&own) as Arc<dyn WireSink>, 7)]);
-    pins.connect_miso(crate::core::wire::WireSource::new(
+    pins.connect_miso(rsemu_core::wire::WireSource::new(
         Arc::clone(&miso),
         miso_id,
     ));
@@ -764,7 +764,7 @@ fn props(pairs: &[(&str, Value)]) -> Props {
 /// Deliberately **not** through [`buses`]: `cargo test` runs tests in parallel
 /// threads of one process, and two tests sharing one named bus would interfere
 /// on the *bus*, which no lock can fix. (The table itself is safe to reach from
-/// several threads — it is a [`Global`](crate::core::sync::Global) — but that
+/// several threads — it is a [`Global`](rsemu_core::sync::Global) — but that
 /// makes concurrent access defined, not correct.)
 fn transactional(bus: &Arc<SpiBus>) -> SpiController {
     SpiController::with_bus(Link::Transactional, Some(Arc::clone(bus)), 1)
@@ -917,7 +917,7 @@ fn a_debug_write_is_refused_rather_than_faked() {
     let err = ops(&region)
         .write(0x10, &1u32.to_le_bytes(), MemAttrs::DEBUG)
         .unwrap_err();
-    assert!(matches!(err, crate::core::error::BusError::BadAccess));
+    assert!(matches!(err, rsemu_core::error::BusError::BadAccess));
 }
 
 #[test]

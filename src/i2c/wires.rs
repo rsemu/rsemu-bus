@@ -88,10 +88,10 @@ use alloc::sync::{Arc, Weak};
 use alloc::vec::Vec;
 
 use super::{Ack, Address, Direction, I2cSlave, WIRES_RANK};
-use crate::core::error::Result;
-use crate::core::state::{Sink, Source};
-use crate::core::sync::{AtomicBool, LockRank, Mutex, Ordering};
-use crate::core::wire::{Drive, FanIn, Level, Resolve, WireId, WireSink, WireSource};
+use rsemu_core::error::Result;
+use rsemu_core::state::{Sink, Source};
+use rsemu_core::sync::{AtomicBool, LockRank, Mutex, Ordering};
+use rsemu_core::wire::{Drive, FanIn, Level, Resolve, WireId, WireSink, WireSource};
 
 // ---------------------------------------------------------------------------
 // Pins
@@ -100,7 +100,7 @@ use crate::core::wire::{Drive, FanIn, Level, Resolve, WireId, WireSink, WireSour
 /// Which line a wire is connected to.
 ///
 /// A device declares one [`WireSink`] per line and tells this module which by
-/// `line`, which is what [`crate::core::device::SinkPin::line`] carries.
+/// `line`, which is what [`rsemu_core::device::SinkPin::line`] carries.
 pub mod pin {
     /// The serial clock.
     pub const SCL: u32 = 0;
@@ -164,7 +164,7 @@ impl OpenDrain {
 
     /// Learn who else drives this net.
     ///
-    /// Called from [`crate::core::device::Device::sink`], which is handed the
+    /// Called from [`rsemu_core::device::Device::sink`], which is handed the
     /// list; a [`FanIn`] can only be built once the sources are known.
     ///
     /// **Every slot starts released.** [`FanIn::new`] starts them low, which is
@@ -219,7 +219,7 @@ impl OpenDrain {
     }
 
     /// Re-drive whatever we hold, for the realize sweep
-    /// ([`crate::core::device::Device::announce`]).
+    /// ([`rsemu_core::device::Device::announce`]).
     pub fn announce(&self) {
         self.publish(self.driving());
     }
@@ -700,7 +700,7 @@ impl SlaveWiresState {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::State`] if the chunk ends early or holds a non-canonical
+    /// [`rsemu_core::Error::State`] if the chunk ends early or holds a non-canonical
     /// bool.
     pub fn read<'a, S: Source<'a> + ?Sized>(r: &mut S) -> Result<SlaveWiresState> {
         let phase = r.read_u8()?;
@@ -740,8 +740,8 @@ impl SlaveWiresState {
 /// # Locking
 ///
 /// The bit state takes [`WIRES_RANK`], which sits between
-/// [`LockRank::BUS`](crate::core::sync::LockRank::BUS) and
-/// [`LockRank::DEVICE`](crate::core::sync::LockRank::DEVICE); that constant's
+/// [`LockRank::BUS`](rsemu_core::sync::LockRank::BUS) and
+/// [`LockRank::DEVICE`](rsemu_core::sync::LockRank::DEVICE); that constant's
 /// docs give the whole ladder. The lock is held across the call into the slave
 /// on purpose — reassembling a byte and handing it over is one step — so the
 /// slave's own state must rank *below* it, which `DEVICE` does. It is always
@@ -841,7 +841,7 @@ impl SlaveWires {
         &self.lines.sda
     }
 
-    /// A sink for one line, for [`crate::core::device::Device::sink`].
+    /// A sink for one line, for [`rsemu_core::device::Device::sink`].
     ///
     /// The returned pin is **also kept here**, because the net that receives it
     /// holds only a weak reference; a net keeps only a weak one (`core::device`),
@@ -1417,7 +1417,7 @@ impl MasterWiresState {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::State`] if the chunk ends early or holds a non-canonical
+    /// [`rsemu_core::Error::State`] if the chunk ends early or holds a non-canonical
     /// bool.
     pub fn read<'a, S: Source<'a> + ?Sized>(r: &mut S) -> Result<MasterWiresState> {
         Ok(MasterWiresState {
@@ -1510,7 +1510,7 @@ impl MasterWires {
         &self.lines.sda
     }
 
-    /// A sink for one line, for [`crate::core::device::Device::sink`].
+    /// A sink for one line, for [`rsemu_core::device::Device::sink`].
     #[must_use]
     pub fn sink(self: &Arc<Self>, line: u32, sources: &[WireId]) -> Arc<dyn WireSink> {
         self.lines.sink(
@@ -1982,7 +1982,7 @@ impl ControllerWiresState {
     ///
     /// # Errors
     ///
-    /// [`crate::core::Error::State`] if the chunk ends early or holds a non-canonical
+    /// [`rsemu_core::Error::State`] if the chunk ends early or holds a non-canonical
     /// bool.
     pub fn read<'a, S: Source<'a> + ?Sized>(r: &mut S) -> Result<ControllerWiresState> {
         let master = MasterWiresState::read(r)?;
@@ -2139,7 +2139,7 @@ impl ControllerWires {
     /// operation's edges whole at its next catch-up rather than one
     /// scheduler event per half period.
     ///
-    /// Deliberately narrow, as [`crate::bus::spi::frame_peers`] is: both pins
+    /// Deliberately narrow, as [`crate::spi::frame_peers`] is: both pins
     /// must be connected; every sink on either net must be one of this
     /// controller's own pins or a pin of a [`SlaveWires`] whose part says
     /// yes; and every driver of either net must be this controller or such
@@ -2200,7 +2200,7 @@ impl ControllerWires {
         &self.lines.sda
     }
 
-    /// A sink for one line, for [`crate::core::device::Device::sink`].
+    /// A sink for one line, for [`rsemu_core::device::Device::sink`].
     #[must_use]
     pub fn sink(self: &Arc<Self>, line: u32, sources: &[WireId]) -> Arc<dyn WireSink> {
         self.lines.sink(

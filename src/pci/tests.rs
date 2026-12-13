@@ -6,8 +6,8 @@ use super::*;
 use alloc::string::ToString;
 use alloc::vec;
 
-use crate::core::space::{AddressSpace, Perms, Region, UnassignedPolicy};
-use crate::core::value::Width;
+use rsemu_core::space::{AddressSpace, Perms, Region, UnassignedPolicy};
+use rsemu_core::value::Width;
 
 /// A function that remembers every access it was asked for, so a test can
 /// assert on the *shape* of a cycle rather than only on its answer.
@@ -376,14 +376,14 @@ fn set_bar(bars: &Bars, offset: u16, value: u32) -> bool {
 }
 
 /// A store to hang off a window, so a mapping has something behind it.
-fn window_region(len: u64, byte: u8) -> crate::core::space::RegionRef {
+fn window_region(len: u64, byte: u8) -> rsemu_core::space::RegionRef {
     Arc::new(Region::rom(
         "window",
-        Arc::new(crate::core::space::RomStore::new(alloc::vec![
+        Arc::new(rsemu_core::space::RomStore::new(alloc::vec![
             byte;
             len as usize
         ])),
-        crate::core::space::RomWrite::Ignore,
+        rsemu_core::space::RomWrite::Ignore,
     ))
 }
 
@@ -1091,7 +1091,7 @@ fn a_pin_drives_the_board_wire_and_the_fabric_together() {
     // The same pin at two points on the board: the card edge, which a machine
     // with no router wires straight to an interrupt controller, and the net,
     // which a machine with one collects.
-    use crate::core::wire::{FanIn, Resolve, Wire, WireId, WireIdAllocator, WireSink};
+    use rsemu_core::wire::{FanIn, Resolve, Wire, WireId, WireIdAllocator, WireSink};
 
     #[derive(Debug)]
     struct Watch {
