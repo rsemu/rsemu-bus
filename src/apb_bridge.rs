@@ -78,10 +78,10 @@ use rsemu_core::device::{
 use rsemu_core::error::Result;
 use rsemu_core::machine::realize::Instance;
 use rsemu_core::props::{Props, ValueKind};
-use rsemu_core::sched::{AccessKind, LazyHandle};
+use rsemu_core::sched::{LazyHandle, LazyLink};
 use rsemu_core::space::{BridgePort, BridgeTiming, MemAttrs};
 use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
-use rsemu_core::sync::{AtomicU64, LockRank, Mutex, Ordering};
+use rsemu_core::sync::{AtomicU64, Ordering};
 
 /// The class name a machine description writes.
 pub const CLASS_NAME: &str = "amba.apb-bridge";
@@ -120,30 +120,34 @@ struct Shared {
     /// there is none.
     busy_until: AtomicU64,
     /// The catch-up handle, once the machine has attached it.
-    lazy: Mutex<Option<LazyHandle>>,
+    lazy: LazyLink,
 }
 
 impl Shared {
     /// Bring the bridge to where the master of `attrs` stands, and say
     /// where that is.
     fn now(&self, handle: &LazyHandle, attrs: MemAttrs) -> u64 {
-        // A refusal means this bridge's catch-up is already running further
-        // up the stack; where it stands is the only answer there is.
-        let _ = handle.sync(AccessKind::Guest);
-        // On a crystal another runnable drives, catch-up has no live view of
-        // the master and stops where the round began; where the master
-        // stands is then asked for (`LazyHandle::writer_tick`), as `st.i2c`
-        // and `st.usart` ask for it.
+        // The bridge schedules no events and its only advance is this
+        // monotone tick update. The link falls back to ordinary catch-up
+        // when the scheduler cannot supply a unique target.
+        self.lazy
+            .sync_with(self.tick.load(Ordering::Relaxed), |target| {
+                self.tick.fetch_max(target, Ordering::Relaxed);
+                true
+            });
+        // On a shared crystal the requester can be ahead of the last
+        // position published for the bridge.
         if let Some(at) = handle.writer_tick(attrs.requester.0) {
             self.tick.fetch_max(at, Ordering::Relaxed);
         }
+        self.lazy.settle(None);
         self.tick.load(Ordering::Relaxed)
     }
 }
 
 impl BridgeTiming for Shared {
     fn charge(&self, attrs: MemAttrs, write: bool) {
-        let handle = self.lazy.lock().clone();
+        let handle = self.lazy.handle();
         let Some(handle) = handle else {
             return;
         };
@@ -209,7 +213,7 @@ impl ApbBridge {
                 posted_writes,
                 tick: AtomicU64::new(0),
                 busy_until: AtomicU64::new(0),
-                lazy: Mutex::with_rank(LockRank::LEAF, None),
+                lazy: LazyLink::new(),
             }),
         }
     }
@@ -281,7 +285,7 @@ impl Device for ApbBridge {
         // stall converted back to the master's cycles, on a crystal another
         // runnable also drives.
         handle.read_at_readers();
-        *self.shared.lazy.lock() = Some(handle);
+        self.shared.lazy.attach(handle);
     }
 
     fn save(&self, w: &mut ChunkWriter<'_>) -> Result<()> {
