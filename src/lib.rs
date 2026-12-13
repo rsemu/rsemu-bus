@@ -85,7 +85,7 @@ pub mod apb_bridge;
 // module.
 #[allow(unused_variables)]
 pub fn register(c: &mut crate::machine::Catalog) -> crate::core::Result<()> {
-    c.family("bus", |c| {
+    c.versioned_family("bus", crate::VERSION, |c| {
         #[cfg(feature = "dev-apb-bridge")]
         c.add_classes(
             crate::dev::apb_bridge::register,
