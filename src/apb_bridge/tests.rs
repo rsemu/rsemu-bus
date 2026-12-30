@@ -88,3 +88,84 @@ fn a_posted_write_costs_nothing_on_an_idle_bridge_and_a_waiting_one_the_transfer
     assert!(wait(10, 0, true, false) >= 2);
     assert_eq!(wait(10, 20, true, false), 12);
 }
+
+/// An APB transfer on a divided clock, both with a live CPU view and
+/// with a second runnable sharing the same oscillator (e.g. DMA).
+#[cfg(feature = "std")]
+#[test]
+fn posted_writes_and_reads_charge_the_cpu_on_the_right_edge() {
+    use rsemu_core::clock::{ClockForest, Rational};
+    use rsemu_core::sched::{
+        Budget, Consumed, LazyDevice, Runnable, Scheduler, SchedulerConfig, TickCursor,
+    };
+    use rsemu_core::space::RequesterId;
+    use std::sync::OnceLock;
+
+    struct Clock(Arc<Shared>);
+    impl LazyDevice for Clock {
+        fn current_tick(&self) -> u64 {
+            self.0.tick.load(Ordering::Relaxed)
+        }
+
+        fn advance_to(&mut self, tick: u64) {
+            self.0.tick.fetch_max(tick, Ordering::Relaxed);
+        }
+    }
+
+    struct Master(Arc<Shared>, Arc<OnceLock<TickCursor>>);
+    impl Runnable for Master {
+        fn run(&mut self, budget: Budget) -> Consumed {
+            let cursor = self.1.get().unwrap();
+            let start = cursor.anchor();
+            let attrs = MemAttrs::DEFAULT.with_requester(RequesterId(1));
+            // At CPU tick 41 the bridge is at tick 10. The first
+            // write ends at 13 and the second queues behind it to 15.
+            cursor.set(start + 41);
+            self.0.charge(attrs, true);
+            assert_eq!(cursor.take_stall(), 0);
+            cursor.set(start + 42);
+            self.0.charge(attrs, true);
+            assert_eq!(cursor.take_stall(), start + 52);
+            // The read now waits through the second write and ends at 17.
+            cursor.set(start + 52);
+            self.0.charge(attrs, false);
+            assert_eq!(cursor.take_stall(), start + 68);
+            Consumed::new(budget.ticks)
+        }
+    }
+
+    struct Peer;
+    impl Runnable for Peer {
+        fn run(&mut self, budget: Budget) -> Consumed {
+            Consumed::new(budget.ticks)
+        }
+    }
+
+    for shared in [false, true] {
+        let mut forest = ClockForest::new();
+        let osc = forest
+            .add_oscillator("clk", Rational::integer(100_000_000))
+            .unwrap();
+        let core = forest.add_domain("cpu", osc, 1, 1).unwrap();
+        let pclk = forest.add_domain("apb", osc, 1, 4).unwrap();
+        let mut scheduler = Scheduler::new(forest, SchedulerConfig::default());
+        let bridge = ApbBridge::with_cycles(2);
+        bridge.shared.charge(MemAttrs::DEFAULT, false);
+        assert_eq!(bridge.shared.busy_until.load(Ordering::Relaxed), 0);
+        let id = scheduler.add_lazy_device(pclk, Box::new(Clock(bridge.shared.clone())));
+        bridge.attach_lazy(scheduler.lazy_handle(id).unwrap());
+        let cursor = Arc::new(OnceLock::new());
+        let cpu = scheduler.add_runnable(
+            core,
+            Box::new(Master(bridge.shared.clone(), cursor.clone())),
+        );
+        scheduler.bind_requester(cpu, 1).unwrap();
+        cursor.set(scheduler.runnable_cursor(cpu).unwrap()).unwrap();
+        if shared {
+            scheduler.add_runnable(core, Box::new(Peer));
+        }
+        for _ in 0..3 {
+            scheduler.run_quantum().unwrap();
+        }
+    }
+}

@@ -43,7 +43,7 @@
 //!   transfer later than the poll, not at the poll's instant.
 //!
 //! Charged through the scheduler's per-access stall
-//! ([`LazyHandle::stall_requester`]), after the peripheral has answered, so
+//! ([`LazyLink::stall_requester`]), after the peripheral has answered, so
 //! the cycles land where every other cycle a processor spends does, and the
 //! interpreter and the translated engines — which make their device accesses
 //! through the same code — agree on them. A master the scheduler cannot
@@ -126,7 +126,7 @@ struct Shared {
 impl Shared {
     /// Bring the bridge to where the master of `attrs` stands, and say
     /// where that is.
-    fn now(&self, handle: &LazyHandle, attrs: MemAttrs) -> u64 {
+    fn now(&self, attrs: MemAttrs) -> u64 {
         // The bridge schedules no events and its only advance is this
         // monotone tick update. The link falls back to ordinary catch-up
         // when the scheduler cannot supply a unique target.
@@ -137,7 +137,7 @@ impl Shared {
             });
         // On a shared crystal the requester can be ahead of the last
         // position published for the bridge.
-        if let Some(at) = handle.writer_tick(attrs.requester.0) {
+        if let Some(at) = self.lazy.accessor_tick(attrs.requester.0) {
             self.tick.fetch_max(at, Ordering::Relaxed);
         }
         self.lazy.settle(None);
@@ -147,16 +147,15 @@ impl Shared {
 
 impl BridgeTiming for Shared {
     fn charge(&self, attrs: MemAttrs, write: bool) {
-        let handle = self.lazy.handle();
-        let Some(handle) = handle else {
+        if !self.lazy.is_attached() {
             return;
-        };
-        let now = self.now(&handle, attrs);
+        }
+        let now = self.now(attrs);
         let busy = self.busy_until.load(Ordering::Relaxed);
         let (end, until) = transfer(now, busy, self.cycles, write, self.posted_writes);
         self.busy_until.store(end, Ordering::Relaxed);
         if until > now {
-            let _ = handle.stall_requester(attrs.requester.0, until);
+            let _ = self.lazy.stall_requester(attrs.requester.0, until);
         }
     }
 }
