@@ -10,6 +10,11 @@ rsemu 0.0.29. For the history of this code before 0.1.0, see
 [rsemu's changelog](https://github.com/rsemu/rsemu/blob/master/CHANGELOG.md).
 
 ## [Unreleased]
+## [0.2.5](https://github.com/rsemu/rsemu-bus/compare/v0.2.4...v0.2.5) - 2026-12-30
+
+### Other
+
+- *(apb)* reuse the active clock view for timed peripheral accesses
 ## [0.2.4](https://github.com/rsemu/rsemu-bus/compare/v0.2.3...v0.2.4) - 2026-12-13
 
 ### Other
